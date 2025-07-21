@@ -19,5 +19,6 @@ __pycache__/
 .vscode/
 
 # Ignore datasets or large input/output
-data/
+data/raw
+data/processed
 logs/

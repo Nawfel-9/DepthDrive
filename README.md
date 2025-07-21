@@ -3,9 +3,9 @@
 ![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)
 ![Framework](https://img.shields.io/badge/Framework-PyTorch-orange.svg)
 ![Platform](https://img.shields.io/badge/Platform-NVIDIA%20Jetson-brightgreen.svg)
-![License](https://img.shields.io/github/license/nawfel-9/YOUR_REPOSITORY)
+![License](https://img.shields.io/github/license/nawfel-9/DepthDrive)
 
-A real-time perception system designed for NVIDIA Jetson devices that detects road objects, estimates their distance in meters, and calculates their speed in km/h using a single camera.
+DepthDrive is a real-time perception system designed for NVIDIA Jetson devices that detects road objects, estimates their distance in meters, and calculates their speed in km/h using a single camera.
 
 <br>
 
@@ -64,8 +64,8 @@ Follow these steps to set up and run the project on your supported device (NVIDI
 ### 2. Clone the Repository
 
 ```bash
-git clone [https://github.com/nawfel-9/YOUR_REPOSITORY.git](https://github.com/YOUR_USERNAME/YOUR_REPOSITORY.git)
-cd YOUR_REPOSITORY
+git clone [https://github.com/nawfel-9/DepthDrive.git](https://github.com/YOUR_USERNAME/DepthDrive.git)
+cd DepthDrive
 ```
 
 ### 3\. Setup Python Environment
