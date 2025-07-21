@@ -1,0 +1,146 @@
+# In: src/assistant/guidance.py
+
+import numpy as np
+import cv2
+from collections import deque
+
+# --- Constants ---
+# Assumed real-world height for a person used for scale calibration.
+ASSUMED_PERSON_HEIGHT_METERS = 1.75
+# If an object's center moves less than this many pixels between frames,
+# its speed is considered to be zero. This prevents speed from showing on
+# stationary objects due to tiny detection jitters.
+PIXEL_MOVEMENT_DEADZONE = 2
+
+# --- Module-Level State ---
+# These dictionaries store the state of each tracked object between frames.
+# They are managed internally by the functions in this module.
+speed_history = {} 
+speed_buffer = {}  
+
+def update_scale_factor(current_factor, detection_results, depth_map, smoothed_depth_history, intrinsics):
+    """
+    Top-level function to dynamically calculate the scene's scale factor.
+    It attempts to find a person and measure them to calibrate the scale.
+    """
+    # First, calculate the smoothed depths for all objects in the current frame.
+    current_smoothed_depths = {}
+    if detection_results.masks is not None:
+        for i, box in enumerate(detection_results.boxes):
+            if box.id is None: continue
+            tracker_id = int(box.id[0])
+            
+            mask = detection_results.masks.data[i].cpu().numpy()
+            raw_depth_value = get_depth_from_mask(mask, depth_map)
+            
+            last_ema = smoothed_depth_history.get(tracker_id)
+            smoothed_depth = get_ema_smoothed_value(raw_depth_value, last_ema)
+            
+            current_smoothed_depths[tracker_id] = smoothed_depth
+            smoothed_depth_history[tracker_id] = smoothed_depth
+
+    # Now, try to find a person and calculate a new scale factor, passing the intrinsics.
+    new_scale_factor = calculate_scale_from_person(detection_results, depth_map, current_smoothed_depths, intrinsics)
+    
+    # If we found a person and got a new scale, smooth it with the old one.
+    if new_scale_factor is not None:
+        alpha = 0.1 # Smoothing factor (lower means more smoothing).
+        return alpha * new_scale_factor + (1 - alpha) * current_factor
+        
+    # If no person was found, just return the last known good factor.
+    return current_factor
+
+def get_ema_smoothed_value(current_value, last_ema, alpha=0.2):
+    """
+    Calculates the Exponential Moving Average (EMA) for a given value.
+    """
+    if last_ema is None:
+        return current_value
+    return alpha * current_value + (1 - alpha) * last_ema
+
+def calculate_scale_from_person(detection_results, depth_map, smoothed_depths, intrinsics):
+    """
+    Calculates a scale factor 'S' based on the pinhole camera model.
+    It uses a detected person as a real-world "ruler".
+    """
+    if detection_results.masks is None: return None
+    map_height, map_width = depth_map.shape[:2]
+
+    for i, box in enumerate(detection_results.boxes):
+        if box.cls[0] == 0 and box.id is not None:
+            tracker_id = int(box.id[0])
+            person_depth = smoothed_depths.get(tracker_id)
+            if person_depth is None: continue
+
+            mask = detection_results.masks.data[i].cpu().numpy()
+            resized_mask = cv2.resize(mask, (map_width, map_height), interpolation=cv2.INTER_NEAREST)
+            person_pixels_y, _ = np.where(resized_mask > 0)
+            if len(person_pixels_y) == 0: continue
+            pixel_height = np.max(person_pixels_y) - np.min(person_pixels_y)
+
+            if pixel_height == 0 or person_depth == 0: continue
+
+            # Based on similar triangles: Scale = (RealHeight * FocalLength * RelativeDepth) / PixelHeight
+            # This now uses the passed, correctly-scaled 'intrinsics.fy' value.
+            scale_factor = (ASSUMED_PERSON_HEIGHT_METERS * intrinsics.fy * person_depth) / pixel_height
+            
+            if 50 < scale_factor < 5000: # Broadened the sanity check range
+                return scale_factor
+            
+    return None
+
+def get_depth_from_mask(mask, depth_map):
+    """
+    Calculates the median depth value from the area defined by a segmentation mask.
+    """
+    target_height, target_width = depth_map.shape[:2]
+    resized_mask = cv2.resize(mask, (target_width, target_height), interpolation=cv2.INTER_NEAREST)
+    
+    object_depths = depth_map[resized_mask.astype(bool)]
+    
+    if object_depths.size == 0: return 0.0
+    
+    return np.median(object_depths)
+
+def convert_to_meters(relative_depth, scaling_factor):
+    """
+    Converts the model's relative (inverse) depth value to meters.
+    """
+    if relative_depth <= 0: return float('inf')
+    return scaling_factor / relative_depth
+
+def _calculate_instant_speed(tracker_id, current_pos_3d, current_pos_2d, current_time):
+    """
+    (Internal helper function) Calculates raw speed, now with a pixel dead zone.
+    """
+    speed_kph = None
+    if tracker_id in speed_history:
+        prev_pos_3d, prev_pos_2d, prev_time = speed_history[tracker_id]
+        
+        pixel_distance = np.linalg.norm(np.array(current_pos_2d) - np.array(prev_pos_2d))
+
+        if pixel_distance < PIXEL_MOVEMENT_DEADZONE:
+            speed_kph = 0.0
+        else:
+            distance_meters = np.linalg.norm(np.array(current_pos_3d) - np.array(prev_pos_3d))
+            time_delta_seconds = current_time - prev_time
+            if time_delta_seconds > 0:
+                speed_mps = distance_meters / time_delta_seconds
+                speed_kph = speed_mps * 3.6
+            
+    speed_history[tracker_id] = (current_pos_3d, current_pos_2d, current_time)
+    return speed_kph
+
+def get_smoothed_speed(tracker_id, current_pos_3d, current_pos_2d, current_time):
+    """
+    Calculates and returns a smoothed speed value for a tracked object.
+    """
+    instant_speed_kph = _calculate_instant_speed(tracker_id, current_pos_3d, current_pos_2d, current_time)
+    
+    smoothed_speed_kph = None
+    if instant_speed_kph is not None:
+        speed_deque = speed_buffer.setdefault(tracker_id, deque(maxlen=5))
+        speed_deque.append(instant_speed_kph)
+        smoothed_speed_kph = np.mean(speed_deque)
+        
+    return smoothed_speed_kph

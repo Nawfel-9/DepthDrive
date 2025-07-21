@@ -1,0 +1,19 @@
+# --- requirements.txt ---
+
+
+# Remove the '#' if you're on a regular desktop system. For setups involving CUDA, ROCm, or other hardware platforms like NVIDIA Jetson, please consult the relevant installation instructions.
+# torch
+# torchvision
+
+# Core ML/AI and Vision Libraries
+# numpy               # For numerical operations (arrays, matrices) Note: most likely installed this with torch so you so you can comment it out
+ultralytics         # For YOLO object detection
+transformers        # For running models from Hugging Face (like Depth Anything)
+opencv-python       # For all camera and image manipulation tasks
+timm                # For additional vision models and utilities
+
+# Utilities
+PyYAML              # For loading our .yaml configuration files
+matplotlib          # For plotting and visualizing data in notebooks
+
+onnx

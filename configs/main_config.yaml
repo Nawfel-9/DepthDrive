@@ -1,0 +1,29 @@
+camera:
+  source: "data/raw/vid_test2.mp4"
+  width: 640
+  height: 360
+  fps: 24
+  buffer_size: 1
+
+detection_model:
+  enabled: true 
+  weights_path: "models/yolov8n-seg.engine"
+  confidence_threshold: 0.5
+  target_classes: [0, 2] 
+
+depth_model:
+  enabled: true
+  # --- CHOOSE YOUR MODEL ---
+  engine_path: "models/depth_anything_v2_small.engine"
+  # engine_path: "models/midas_small.engine"
+
+guidance:
+  # Model-specific scaling factors. Tune these values until the
+  # distance for each model feels correct.
+  scaling_factors:
+    depth_anything: 3000.0
+    midas: 2000.0
+
+performance:
+  display_width: 960
+  target_fps: 24

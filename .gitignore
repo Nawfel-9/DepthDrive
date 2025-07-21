@@ -1,0 +1,23 @@
+# Ignore virtual environments
+env/
+
+# Ignore model files
+*.engine
+*.onnx
+*.pt
+*.pth
+
+# Ignore Python cache
+__pycache__/
+*.pyc
+
+# Ignore Jetson camera or temp logs
+*.log
+*.tmp
+
+# Ignore VS Code settings
+.vscode/
+
+# Ignore datasets or large input/output
+data/
+logs/
