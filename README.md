@@ -7,11 +7,7 @@
 
 DepthDrive is a real-time perception system designed for NVIDIA Jetson devices that detects road objects, estimates their distance in meters, and calculates their speed in km/h using a single camera.
 
-<br>
-
-<p align="center">
-  <img src="data/screenshot.png" alt="Project Demo" width="90%"/>
-</p>
+![Screenshot](assets/screenshot.png)
 
 ---
 
