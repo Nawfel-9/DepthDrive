@@ -3,10 +3,8 @@
 import cv2
 import time
 import torch
-from collections import deque
 
 # Import project modules
-from src.utils.config_loader import load_config
 from src.assistant.camera import Camera
 from src.assistant.detection import ObjectDetector
 from src.assistant.depth import DepthEstimator

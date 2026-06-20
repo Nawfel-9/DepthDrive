@@ -6,8 +6,8 @@ import time
 from collections import deque
 
 # Import the functions we need from our other modules
-from .guidance import get_smoothed_speed, convert_to_meters, get_depth_from_mask
-from src.utils.helpers import reproject_to_3d # Import the helper function
+from src.assistant.guidance import get_smoothed_speed, convert_to_meters, get_depth_from_mask
+from src.utils.helpers import reproject_to_3d
 
 def draw_object_details(frame, detection_results, depth_map, scale_factor, track_history, distance_buffer, intrinsics):
     """

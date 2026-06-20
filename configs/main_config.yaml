@@ -1,15 +1,18 @@
 camera:
-  source: "data/raw/vid_test2.mp4"
+  source: "data/raw/vid_test2.mp4"  # Video file path or webcam index (e.g. 0)
   width: 640
   height: 360
   fps: 24
   buffer_size: 1
 
 detection_model:
-  enabled: true 
-  weights_path: "models/yolov8n-seg.engine"
+  enabled: true
+  weights_path: "models/yolo11n-seg.engine"
   confidence_threshold: 0.5
-  target_classes: [0, 2] 
+  target_classes: [0, 2]  # COCO class IDs: 0 = person, 2 = car
+  # Run detection every N frames. Increase to reduce CPU/GPU load.
+  # 1 = run every frame (default, highest accuracy).
+  process_every_n_frames: 1
 
 depth_model:
   enabled: true
@@ -19,11 +22,11 @@ depth_model:
 
 guidance:
   # Model-specific scaling factors. Tune these values until the
-  # distance for each model feels correct.
+  # distance estimate feels correct for your scene and camera.
   scaling_factors:
     depth_anything: 3000.0
     midas: 2000.0
 
 performance:
   display_width: 960
-  target_fps: 24
+  target_fps: 24  # Target FPS cap. Set to 0 for uncapped.

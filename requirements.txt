@@ -1,19 +1,35 @@
 # --- requirements.txt ---
+#
+# IMPORTANT: Do NOT run `pip install -r requirements.txt` on a fresh system
+# without first installing the platform-specific GPU dependencies below.
+#
+# The following must be installed MANUALLY before this file, following the
+# official guides for your hardware:
+#
+#   torch / torchvision
+#     - Jetson:  https://forums.developer.nvidia.com/t/pytorch-for-jetson/72048
+#     - Desktop: https://pytorch.org/get-started/locally/
+#
+#   tensorrt
+#     - Jetson:  Bundled with JetPack (no separate install needed)
+#     - Desktop: https://docs.nvidia.com/deeplearning/tensorrt/install-guide/
+#
+# Once those are in place, install the remaining packages:
+#   pip install -r requirements.txt
 
+# Object detection
+ultralytics         # YOLO11 model inference and TensorRT export
 
-# Remove the '#' if you're on a regular desktop system. For setups involving CUDA, ROCm, or other hardware platforms like NVIDIA Jetson, please consult the relevant installation instructions.
-# torch
-# torchvision
+# Depth estimation
+transformers        # Depth Anything V2 model (via Hugging Face)
+timm                # Required by some Hugging Face vision models
 
-# Core ML/AI and Vision Libraries
-# numpy               # For numerical operations (arrays, matrices) Note: most likely installed this with torch so you so you can comment it out
-ultralytics         # For YOLO object detection
-transformers        # For running models from Hugging Face (like Depth Anything)
-opencv-python       # For all camera and image manipulation tasks
-timm                # For additional vision models and utilities
+# Vision and image I/O
+opencv-python       # Camera capture, frame resizing, visualization
 
-# Utilities
-PyYAML              # For loading our .yaml configuration files
-matplotlib          # For plotting and visualizing data in notebooks
+# Data / config
+numpy               # Numerical array operations (usually installed with torch)
+PyYAML              # YAML config file loading
 
-onnx
+# Model conversion (used by scripts/export_*.py)
+onnx                # Required for ONNX export step

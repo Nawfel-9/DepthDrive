@@ -1,11 +1,13 @@
-# Real-Time 3D Road Perception for NVIDIA Jetson
+# DepthDrive — Real-Time 3D Road Perception for NVIDIA Jetson
 
 ![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)
 ![Framework](https://img.shields.io/badge/Framework-PyTorch-orange.svg)
 ![Platform](https://img.shields.io/badge/Platform-NVIDIA%20Jetson-brightgreen.svg)
 ![License](https://img.shields.io/github/license/nawfel-9/DepthDrive)
 
-DepthDrive is a real-time perception system designed for NVIDIA Jetson devices that detects road objects, estimates their distance in meters, and calculates their speed in km/h using a single camera.
+DepthDrive is a real-time perception system designed for NVIDIA Jetson devices. It detects road
+objects, estimates their distance in meters, and calculates their speed in km/h — using only a
+single camera.
 
 ![Screenshot](assets/screenshot.png)
 
@@ -13,148 +15,286 @@ DepthDrive is a real-time perception system designed for NVIDIA Jetson devices t
 
 ## I. Features
 
-* **Real-time Object Detection & Tracking**: Utilizes a TensorRT-optimized **YOLOv8n-seg** model to detect, segment, and track objects like cars, pedestrians, and bikes.
-* **Monocular Depth Estimation**: Employs a TensorRT-optimized **Depth Anything V2** or **MiDaS** model to generate a dense depth map from a single camera feed.
-* **Metric Distance Estimation**: A novel dynamic calibration algorithm uses detected persons as a real-world "ruler" to convert relative depth into an accurate metric distance (meters).
-* **Speed Estimation**: Calculates the real-time speed (km/h) of tracked objects based on their change in 3D position over time.
-* **Optimized for Jetson**: The entire pipeline is designed to run efficiently on NVIDIA Jetson platforms, leveraging TensorRT for GPU acceleration.
-* **Modular & Configurable**: Key parameters such as camera source, model paths, and performance targets are easily adjustable in a central `yaml` configuration file.
+- **Real-time Object Detection & Tracking** — YOLO11n-seg (TensorRT engine) detects, segments,
+  and tracks objects (people, cars) with persistent IDs.
+- **Monocular Depth Estimation** — Depth Anything V2 Small or MiDaS Small (TensorRT engine)
+  generates a dense depth map from a single camera frame.
+- **Metric Distance Estimation** — A dynamic calibration algorithm uses detected persons as a
+  real-world "ruler" (pinhole camera model) to convert relative depth into metric distance (meters).
+- **Speed Estimation** — Calculates real-time speed (km/h) per tracked object from its change in
+  3D position over time.
+- **Optimized for Jetson** — The entire pipeline leverages TensorRT for GPU-accelerated inference
+  on NVIDIA Jetson platforms.
+- **Modular & Configurable** — All parameters (camera source, model paths, thresholds, frame-skip,
+  etc.) are controlled from a single `configs/main_config.yaml` file.
 
 ---
 
 ## II. Tech Stack
 
-* **Python 3.8+**
-* **PyTorch**: For model handling and GPU operations.
-* **TensorRT**: For high-performance inference on NVIDIA GPUs.
-* **OpenCV**: For camera I/O and image processing.
-* **Ultralytics**: For the YOLOv8 object detection model.
-* **Hugging Face Transformers**: For the Depth Anything V2 depth estimation model.
-* **NumPy**: For efficient numerical calculations.
+| Dependency | Purpose |
+|---|---|
+| Python 3.8+ | |
+| PyTorch | Model loading, GPU tensor operations |
+| TensorRT | High-performance inference on NVIDIA GPUs |
+| OpenCV | Camera I/O, image processing, visualization |
+| Ultralytics | YOLO11 detection/tracking + TensorRT export |
+| Hugging Face `transformers` | Depth Anything V2 model loading |
+| NumPy | Numerical array operations |
+| PyYAML | Configuration file parsing |
 
 ---
 
 ## III. System Architecture
 
-The application operates through a sequential pipeline for each frame:
+Each frame passes through the following sequential pipeline:
 
-1.  **Camera Input**: Captures a frame from a video file or a live camera.
-2.  **Detection & Tracking**: The frame is passed to YOLOv8, which identifies objects and assigns a persistent tracking ID to each one.
-3.  **Depth Estimation**: The same frame is passed to the depth model to create a corresponding depth map.
-4.  **Fusion & Guidance**: The core logic combines the detection masks with the depth map to calculate a median depth for each object. This is used to compute the object's 3D position, distance, and speed.
-5.  **Visualization**: The final frame is annotated with bounding boxes, tracking trails, and text overlays showing the calculated distance and speed for each object.
+```
+Camera → Detection & Tracking → Depth Estimation → Fusion & Guidance → Visualization
+```
+
+1. **Camera** — Captures a frame from a video file or live camera (`camera.py`).
+2. **Detection & Tracking** — YOLO11n-seg identifies objects and assigns persistent tracking IDs
+   (`detection.py`).
+3. **Depth Estimation** — The depth model produces a dense inverse-depth map (`depth.py`).
+4. **Fusion & Guidance** — Combines segmentation masks with the depth map to compute 3D position,
+   metric distance, and speed. Dynamically recalibrates the scale factor when a person is visible
+   (`guidance.py`).
+5. **Visualization** — Annotates the frame with bounding boxes, tracking trails, distance, and
+   speed (`visualizer.py`).
 
 ---
 
-## IV. Installation & Setup
+## IV. Project Structure
 
-Follow these steps to set up and run the project on your supported device (NVIDIA Jetson or a desktop with an NVIDIA GPU).
+```
+DepthDrive/
+├── assets/                       # Screenshots / media
+├── configs/
+│   └── main_config.yaml          # All runtime configuration (edit before running)
+├── scripts/                      # Standalone model-export utilities
+│   ├── export_yolo.py            # YOLO11n-seg → TensorRT .engine
+│   ├── export_depth_anything.py  # Depth Anything V2 → ONNX
+│   └── export_midas.py           # MiDaS Small → ONNX
+├── src/
+│   ├── main.py                   # Entry point: loads config, starts DrivingAssistant
+│   ├── application.py            # DrivingAssistant: main loop and component wiring
+│   └── assistant/
+│   │   ├── camera.py             # Camera capture (V4L2 backend with fallback)
+│   │   ├── depth.py              # DepthEstimator (Depth Anything V2 + MiDaS)
+│   │   ├── detection.py          # ObjectDetector wrapper around YOLO11
+│   │   ├── guidance.py           # Scale calibration, distance and speed calculation
+│   │   ├── intrinsics.py         # Camera intrinsics with resolution scaling
+│   │   ├── trt_model.py          # Generic TensorRT engine wrapper
+│   │   └── visualizer.py         # Frame annotation (trails, labels, debug HUD)
+│   └── utils/
+│       ├── benchmark_logger.py   # CSV-based FPS / inference-time logger
+│       ├── config_loader.py      # YAML config loader
+│       └── helpers.py            # Image resize and 3D reprojection utilities
+├── models/                       # ⚠ Gitignored — place your .engine files here
+├── data/raw/                     # ⚠ Gitignored — place your video files here
+├── logs/                         # ⚠ Gitignored — benchmark CSVs written here at runtime
+├── requirements.txt
+├── .gitignore
+└── LICENSE
+```
+
+---
+
+## V. Installation & Setup
 
 ### 1. Prerequisites
 
-* An NVIDIA Jetson device or a desktop PC with an NVIDIA GPU.
-* **For Jetson**: JetPack 4.6 or higher installed.
-* **For Desktop**: CUDA and TensorRT installed.
-* A webcam or a video file for input.
+- An NVIDIA Jetson device (JetPack 4.6+) **or** a desktop PC with an NVIDIA GPU, CUDA, and
+  TensorRT installed.
+- A webcam or video file for input.
 
 ### 2. Clone the Repository
 
 ```bash
-git clone [https://github.com/nawfel-9/DepthDrive.git](https://github.com/YOUR_USERNAME/DepthDrive.git)
+git clone https://github.com/nawfel-9/DepthDrive.git
 cd DepthDrive
 ```
 
-### 3\. Setup Python Environment
+### 3. Set Up the Python Environment
 
-This project requires a specific version of PyTorch that matches your hardware's CUDA version.
+```bash
+python3 -m venv env
+source env/bin/activate   # Windows: env\Scripts\activate
+```
 
-1.  **Create a Virtual Environment**:
+### 4. Install PyTorch & TensorRT (platform-specific — do this first)
 
-    ```bash
-    python3 -m venv env
-    source env/bin/activate
-    ```
+> **Do not** skip this step and jump straight to `pip install -r requirements.txt`. PyTorch and
+> TensorRT must match your CUDA / JetPack version exactly.
 
-2.  **Install PyTorch**:
-    **Do not** install PyTorch from `requirements.txt`. You must install the correct version for your system first.
+- **NVIDIA Jetson**: Follow the
+  [PyTorch for Jetson guide](https://forums.developer.nvidia.com/t/pytorch-for-jetson/72048)
+  for your JetPack version. TensorRT is bundled with JetPack.
+- **Desktop NVIDIA GPU**: Follow the
+  [official PyTorch install guide](https://pytorch.org/get-started/locally/) and the
+  [NVIDIA TensorRT install guide](https://docs.nvidia.com/deeplearning/tensorrt/install-guide/).
 
-      * **For NVIDIA Jetson**: Find your JetPack version and install the corresponding PyTorch wheel from the [official NVIDIA forums](https://forums.developer.nvidia.com/t/pytorch-for-jetson/72048).
-      * **For Desktop**: Follow the instructions on the [official PyTorch website](https://pytorch.org/get-started/locally/) to install PyTorch with your specific CUDA version.
+### 5. Install Remaining Dependencies
 
-3.  **Install Project Dependencies**:
-    Once PyTorch is installed correctly, install the remaining packages:
+```bash
+pip install -r requirements.txt
+```
 
-    ```bash
-    pip install -r requirements.txt
-    ```
+### 6. Create Required Directories
 
-### 4\. Prepare the AI Models
+The `models/` and `data/raw/` directories are gitignored (they hold large binary files).
+Create them manually:
 
-The project uses scripts to convert the base models into a high-performance TensorRT (`.engine`) format.
+```bash
+mkdir -p models data/raw
+```
 
-1.  **Export YOLOv8 Model**:
-    This script reads the YOLO model path from your config file and creates the `.engine` file.
+---
 
-    ```bash
-    python export_yolo_model.py
-    ```
+## VI. Preparing the AI Models
 
-    *Note: If you change the YOLO model version in `main_config.yaml`, re-run this script.*
+The pipeline requires `.engine` (TensorRT) files. Follow the steps below to generate them.
 
-2.  **Export MiDaS Depth Model**:
+### Step 1 — Export YOLO11n-seg to TensorRT
 
-      * First, **download the MiDaS v2.1 Small model** (`model-small.pt` or `midas_v21_small-70d6b9c8.pt`).
-      * Place the downloaded `.pth` file inside the `models/` directory.
-      * Then, run the export script:
-        ```bash
-        python export_midas_model.py
-        ```
+Download the base model (`yolo11n-seg.pt`) from
+[Ultralytics](https://docs.ultralytics.com/models/yolo11/) and place it in `models/`. Then run:
 
-### 5\. Configure the Application
+```bash
+python scripts/export_yolo.py
+```
 
-Before running, verify all paths and settings in the main configuration file.
+This writes `models/yolo11n-seg.engine`.
 
-  * Open `configs/main_config.yaml`.
-  * Ensure the `weights_path` for `detection_model` and `engine_path` for `depth_model` correctly point to the `.engine` files you just created.
-  * Check that the camera `source` points to your video file (`.mp4`) or webcam ID.
+> **DLA caveat**: The script defaults to `DEVICE = "dla:0"` (Jetson DLA accelerator). Desktop GPU
+> users must edit `scripts/export_yolo.py` and change `DEVICE` to `0` before running.
 
------
+### Step 2 — Export the Depth Model to ONNX
 
-## V. Usage
+**Depth Anything V2 Small** (recommended):
 
-Once the setup is complete, run the application from the project's root directory using the following command:
+```bash
+python scripts/export_depth_anything.py
+```
+
+Writes `models/depth_anything_v2_small.onnx`.
+
+**MiDaS Small** (alternative):
+
+```bash
+python scripts/export_midas.py
+```
+
+Writes `models/midas_small.onnx`.
+
+### Step 3 — Convert Depth ONNX to TensorRT Engine
+
+The depth export scripts produce `.onnx` files. Convert them to `.engine` with `trtexec`
+(included with TensorRT):
+
+```bash
+# For Depth Anything V2:
+trtexec \
+  --onnx=models/depth_anything_v2_small.onnx \
+  --saveEngine=models/depth_anything_v2_small.engine \
+  --fp16
+
+# For MiDaS:
+trtexec \
+  --onnx=models/midas_small.onnx \
+  --saveEngine=models/midas_small.engine \
+  --fp16
+```
+
+> **Note**: These `trtexec` commands are representative. Verify the precision flags (`--fp16` vs
+> `--int8`) and any DLA flags against your TensorRT version and hardware.
+
+---
+
+## VII. Configuration Reference
+
+All runtime settings live in `configs/main_config.yaml`. Edit this file before running.
+
+| Key | Default | Description |
+|---|---|---|
+| `camera.source` | `"data/raw/vid_test2.mp4"` | Video file path or webcam index (e.g. `0`) |
+| `camera.width` | `640` | Processing width in pixels (webcam only; also used for intrinsics scaling) |
+| `camera.height` | `360` | Processing height in pixels (webcam only) |
+| `camera.fps` | `24` | Target camera FPS (webcam only) |
+| `camera.buffer_size` | `1` | OpenCV capture buffer size (1 minimizes latency) |
+| `detection_model.enabled` | `true` | Enable / disable the detection model |
+| `detection_model.weights_path` | `"models/yolo11n-seg.engine"` | Path to the YOLO TensorRT engine |
+| `detection_model.confidence_threshold` | `0.5` | Minimum detection confidence (0–1) |
+| `detection_model.target_classes` | `[0, 2]` | COCO class IDs to detect (0=person, 2=car) |
+| `detection_model.process_every_n_frames` | `1` | Run detection every N frames (increase to reduce load) |
+| `depth_model.enabled` | `true` | Enable / disable the depth model |
+| `depth_model.engine_path` | `"models/depth_anything_v2_small.engine"` | Path to the depth TensorRT engine |
+| `guidance.scaling_factors.depth_anything` | `3000.0` | Scale constant for Depth Anything (tune until distances look right) |
+| `guidance.scaling_factors.midas` | `2000.0` | Scale constant for MiDaS (tune until distances look right) |
+| `performance.display_width` | `960` | Display window width in pixels |
+| `performance.target_fps` | `24` | Target FPS cap (0 = uncapped) |
+
+---
+
+## VIII. Usage
 
 ```bash
 python -m src.main
 ```
 
-Press `q` in the display window to quit the application.
+Press `q` in the display window to quit.
 
------
+Benchmark data (per-frame FPS and depth inference latency) is automatically written to `logs/`
+as CSV files.
 
-## ⚖️ Limitations & Future Work
+---
 
-  * **Experimental Accuracy**: The metric distance and speed estimations are highly dependent on the quality of the depth model and the accuracy of the camera calibration. The results should be considered a proof-of-concept and not relied upon for real-world safety.
-  * **Camera Calibration**: For accurate results, you **must** calibrate your camera and update the `base_` parameters in `/src/assistant/intrinsics.py`. The current values are placeholders.
-  * **Performance**: While optimized, performance can vary. For higher FPS, consider reducing the camera resolution or implementing a multi-threaded pipeline.
-  * **Future Work**:
-      * Implement a more robust sensor fusion approach (e.g., with IMU data).
-      * Train a custom detection model on a dedicated road-scene dataset.
-      * Perform rigorous statistical validation of the system's accuracy against a ground-truth sensor like LiDAR.
-  * **Hardware**: We could use a better hardware as a last resort, for example an actual desktop with dedicated GPU for performance, and a stereo camera which is the most crucial and biggest upgrade we can do as it will remove the need of a heavy depth model and get accurate distance data.
+## IX. Limitations & Future Work
 
------
+- **Experimental Accuracy**: Distance and speed estimates are proof-of-concept. Do not rely on
+  them for any real-world safety-critical application.
+- **Camera Calibration**: For accurate results, calibrate your camera and update the `base_*`
+  parameters in `src/assistant/intrinsics.py`. The current values (`fx=fy=975.0` at 1280×720)
+  are placeholders.
+- **Video-file resolution**: `camera.width` / `camera.height` are only applied when the source is
+  a live webcam (`source` is an integer). For video files, the native resolution is used, but
+  `CameraIntrinsics` still scales from `camera.width` — keep this value consistent with your video.
+- **TensorRT API version**: `src/assistant/trt_model.py` uses the TRT 8.x binding API
+  (`get_binding_shape`, `execute_async_v2`). These APIs were removed in TRT 10+. If you upgrade
+  TensorRT, migrate to the new `get_tensor_name` / `execute_async_v3` API.
+- **Speed estimation state**: `guidance.py` holds per-object speed state in module-level
+  dictionaries. A future refactor should encapsulate this state inside `DrivingAssistant`.
+- **Future Work**:
+  - Sensor fusion with IMU data for more robust speed estimation.
+  - Custom detection model trained on a dedicated road-scene dataset.
+  - Statistical validation against LiDAR ground truth.
+  - Multi-threaded pipeline for higher throughput.
+  - Stereo camera support (removes the need for a depth model entirely).
+
+---
+
+## X. Documentation
+
+In-depth technical docs live in [`docs/`](docs/):
+
+| | |
+|---|---|
+| [Architecture](docs/architecture.md) | Component map and runtime data flow |
+| [Frame Pipeline](docs/frame-pipeline.md) | Per-frame processing walkthrough |
+| [Guidance Algorithm](docs/guidance-algorithm.md) | Scale calibration, distance, and speed math |
+| [Models & Inference](docs/models-and-inference.md) | TrtModel, DepthEstimator, ObjectDetector internals |
+| [Camera & Calibration](docs/camera-and-calibration.md) | Pinhole model, intrinsics, how to calibrate |
+
+---
 
 ## 🤝 Contributing
 
-Contributions, issues, and feature requests are welcome\! Feel free to contact me at:
+Contributions, issues, and feature requests are welcome. Contact:
 nawfel.elkhamkhoumi2004@gmail.com
 
------
+---
 
 ## 📄 License
 
-This project is licensed under the MIT License. See the `LICENSE` file for more details.
-
-```
-```
+MIT License — see the [LICENSE](LICENSE) file for details.

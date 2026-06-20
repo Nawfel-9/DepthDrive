@@ -15,10 +15,23 @@ __pycache__/
 *.log
 *.tmp
 
-# Ignore VS Code settings
+# Ignore VS Code and IDE settings
 .vscode/
+.idea/
 
 # Ignore datasets or large input/output
 data/raw
 data/processed
 logs/
+
+# Virtual environments (all common names)
+.venv/
+venv/
+
+# Python packaging artifacts
+build/
+dist/
+*.egg-info/
+
+# macOS metadata
+.DS_Store
