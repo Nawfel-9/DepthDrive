@@ -1,5 +1,7 @@
 # Frame Processing Pipeline
 
+> [← README](../README.md)
+
 ## The Main Loop
 
 `DrivingAssistant.run()` in [`src/application.py`](../src/application.py) is a simple `while True` that reads one frame, processes it, displays it, checks for `q`, then optionally sleeps to hit the target FPS.
@@ -119,3 +121,11 @@ self.prev_frame_time = new_frame_time
 ```
 
 The `1e-6` guard prevents a divide-by-zero on the very first frame when `prev_frame_time` was set in `_initialize_state` to `time.time()` at construction time, which may be essentially identical to the first `_display_frame` call.
+
+---
+
+## See Also
+
+- [Architecture](architecture.md) — component map and where state lives
+- [Guidance Algorithm](guidance-algorithm.md) — what `update_scale_factor` and `draw_object_details` actually compute
+- [Models & Inference](models-and-inference.md) — how detection and depth estimation work internally

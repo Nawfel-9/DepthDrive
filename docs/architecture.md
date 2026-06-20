@@ -1,5 +1,7 @@
 # System Architecture
 
+> [← README](../README.md)
+
 ## Overview
 
 DepthDrive fuses two parallel AI streams — **object detection/tracking** and **monocular depth estimation** — into a single frame-by-frame pipeline that produces metric distances (meters) and speeds (km/h) for each detected road object.
@@ -109,3 +111,12 @@ The application maintains several dictionaries that accumulate state between fra
 | [`src/utils/helpers.py`](../src/utils/helpers.py) | `resize_with_aspect_ratio`, `reproject_to_3d` |
 | [`src/utils/config_loader.py`](../src/utils/config_loader.py) | YAML → dict loader |
 | [`src/utils/benchmark_logger.py`](../src/utils/benchmark_logger.py) | CSV logging — per-run detailed log + cumulative summary |
+
+---
+
+## See Also
+
+- [Frame Pipeline](frame-pipeline.md) — detailed per-frame flowcharts
+- [Guidance Algorithm](guidance-algorithm.md) — scale calibration, distance, and speed math
+- [Models & Inference](models-and-inference.md) — TrtModel, DepthEstimator, ObjectDetector internals
+- [Camera & Calibration](camera-and-calibration.md) — pinhole model and intrinsics scaling

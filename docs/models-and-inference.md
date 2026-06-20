@@ -1,5 +1,7 @@
 # Models and Inference
 
+> [← README](../README.md)
+
 This document explains the three AI models used by DepthDrive and the TensorRT wrapper that runs two of them.
 
 ---
@@ -156,3 +158,11 @@ if self.detector and (self.frame_count % detection_conf.get('process_every_n_fra
 ```
 
 With `N=2`, detection runs on frames 0, 2, 4, … and frames 1, 3, 5, … reuse the last result. The depth model **always runs every frame**, so depth accuracy is unaffected. The trade-off is that tracked bounding boxes are up to N-1 frames stale. For low-speed scenes this is acceptable; for fast-moving objects it causes visible lag.
+
+---
+
+## See Also
+
+- [Guidance Algorithm](guidance-algorithm.md) — how the depth map and detection results are fused into metric distances and speeds
+- [Frame Pipeline](frame-pipeline.md) — where and when each model is called within the main loop
+- [Camera & Calibration](camera-and-calibration.md) — the camera intrinsics that the depth output feeds into

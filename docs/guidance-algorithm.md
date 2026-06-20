@@ -1,5 +1,7 @@
 # Guidance Algorithm
 
+> [← README](../README.md)
+
 This document explains the mathematics behind [`src/assistant/guidance.py`](../src/assistant/guidance.py) — the most complex part of the codebase. It covers how DepthDrive converts a depth model's relative output into real-world meters and km/h.
 
 ---
@@ -187,3 +189,11 @@ speed_buffer  = {}   # tracker_id → deque(maxlen=5) of speed readings
 ```
 
 Unlike `smoothed_depth_history`, `distance_buffer`, and `track_history` (which are owned by `DrivingAssistant` and passed in as arguments), these two live at module scope. The practical consequence: **if you import `guidance.py` from two places in the same process, they share state**. In the current single-pipeline design this is harmless, but it is a design smell. A future refactor should encapsulate them inside a class (e.g., `GuidanceState`) and pass that class instance through in the same way `intrinsics` is passed.
+
+---
+
+## See Also
+
+- [Camera & Calibration](camera-and-calibration.md) — the pinhole model, `fx`/`fy`/`cx`/`cy`, and how to calibrate your camera
+- [Frame Pipeline](frame-pipeline.md) — where `update_scale_factor` and the per-object loop are called in the frame lifecycle
+- [Models & Inference](models-and-inference.md) — how the depth map and detection results fed into this module are produced

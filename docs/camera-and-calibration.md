@@ -1,5 +1,7 @@
 # Camera & Calibration
 
+> [← README](../README.md)
+
 This document explains the pinhole camera model, how `CameraIntrinsics` scales to different resolutions, and what you need to do to calibrate for your own hardware.
 
 ---
@@ -151,6 +153,13 @@ self.base_cy = 179.5            # from K[1,2]
 ```
 
 If you calibrate at the same resolution you process at, `scale = 1.0` and the values are used as-is. If you calibrate at a higher resolution (e.g., 1280×720) and process at a lower one (e.g., 640×360), set `calibration_width/height` to the calibration resolution and `camera.width/height` in the config to the processing resolution — the scaling factor handles the rest.
+
+---
+
+## See Also
+
+- [Guidance Algorithm](guidance-algorithm.md) — how `fy` is used in the person-as-ruler scale calibration formula
+- [Architecture](architecture.md) — where `CameraIntrinsics` sits in the component graph and which modules receive it
 
 ---
 
