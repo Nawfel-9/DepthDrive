@@ -14,7 +14,7 @@ Monocular depth models like Depth Anything V2 and MiDaS are trained on large dat
 - A low output value means the pixel is **far away**.
 - The absolute scale is **unknown** — the model has no way to know if a high value means 1 m or 100 m.
 
-After the depth model runs, `depth.py` normalizes its output to a `[0, 255]` float32 range. Call this normalized value `d` for any given pixel. Then:
+After the depth model runs, `depth.py` multiplies its output by one constant factor, set on the first frame so that its peak is 255. Call this scaled value `d` for any given pixel. Then:
 
 ```
 metric_distance_meters = S / d

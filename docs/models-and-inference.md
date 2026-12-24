@@ -75,15 +75,15 @@ The two models expect very different inputs:
 | | Depth Anything V2 | MiDaS Small |
 |---|---|---|
 | Input size | Variable (model-determined, ~280×518) | Fixed 256×256 |
-| Preprocessing | HuggingFace `AutoImageProcessor` (handles resize, normalize, channel order) | Manual: BGR→RGB, resize 256×256, divide by 255, transpose HWC→CHW, add batch dim |
-| Processor | `self.processor(images=frame, return_tensors="pt")` | `midas_preprocess(frame)` |
+| Preprocessing | BGR→RGB, then HuggingFace `AutoImageProcessor` (handles resize, normalize, HWC→CHW) | Manual: BGR→RGB, resize 256×256, divide by 255, normalize with ImageNet mean/std, transpose HWC→CHW, add batch dim |
+| Processor | `self.processor(images=rgb_frame, return_tensors="pt")` | `midas_preprocess(frame)` |
 
 ### Depth Estimation Flow
 
 ```mermaid
 flowchart TD
     Call(["estimate_depth(frame)"]) --> TypeCheck{model_type?}
-    TypeCheck -->|depth_anything| DAPrep["processor(images=frame, return_tensors='pt')\n.to('cuda')\nextract ['pixel_values']"]
+    TypeCheck -->|depth_anything| DAPrep["BGR→RGB\nprocessor(images=rgb_frame, return_tensors='pt')\n.to('cuda')\nextract ['pixel_values']"]
     TypeCheck -->|midas| MIPrep["midas_preprocess(frame)\n.to('cuda')"]
 
     DAPrep --> Infer["TrtModel.__call__(input)\n→ raw_output as NumPy array"]
@@ -100,15 +100,19 @@ flowchart TD
     Pass --> Interp
 
     Interp --> Squeeze[".squeeze().cpu().numpy()\n→ 2D float array"]
-    Squeeze --> Norm["cv2.normalize(..., 0, 255, NORM_MINMAX, CV_32F)\n→ float32 in [0, 255]"]
+    Squeeze --> Norm["_scale_depth\n× 255 / peak of first frame"]
     Norm --> Out(["return (depth_map, inference_ms)"])
 ```
 
-### Why Normalize to [0, 255]?
+### Why One Fixed Scale?
 
-Both models output **inverse depth** (closer = larger value), but their raw value ranges differ entirely. Normalizing both to `[0, 255]` means the guidance module's scale factor `S` can work identically for both models — you only need separate `scaling_factors.depth_anything` and `scaling_factors.midas` values in the config to compensate for differences in how the two models distribute their output across scenes.
+Both models output **inverse depth** (closer = larger value), but their raw value ranges differ. The first usable frame sets a reference: its largest value maps to 255. The same factor is then used for the whole run, so later values can exceed 255.
 
-The distance formula becomes: `distance_meters = S / normalized_depth_value`
+Stretching every frame to its own min and max would change what a depth value means each time the scene changes, and the scale factor `S` learned on earlier frames would no longer apply.
+
+The models only predict depth up to an unknown scale and offset, which can still drift between frames. Distances are therefore estimates, most reliable while a fully visible person is in view.
+
+The distance formula becomes: `distance_meters = S / scaled_depth_value`
 
 ---
 

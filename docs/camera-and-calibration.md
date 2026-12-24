@@ -64,11 +64,11 @@ Incorrect `fy` → incorrect `S` → all metric distances are wrong. Getting cal
 
 Camera intrinsics are measured at a specific resolution — e.g., `1280×720`. If you then process video at `640×360` (half the width), the focal length in pixels halves too, because the same physical angle now spans half as many pixels.
 
-`CameraIntrinsics` handles this automatically:
+`CameraIntrinsics` handles this automatically. `set_frame_size()` is called with the size of each frame, so the values always match the pixels being processed:
 
 ```mermaid
 flowchart TD
-    Config["config['camera']['width']\ne.g. 640"] --> Scale["scale = processing_width / calibration_width\n= 640 / 1280 = 0.5"]
+    Config["actual frame width\ne.g. 640"] --> Scale["scale = processing_width / calibration_width\n= 640 / 1280 = 0.5"]
     Base["Base intrinsics (at calibration res)\nfx=975.0, fy=975.0\ncx=640.0, cy=360.0"] --> Scale
     Scale --> Scaled["Scaled intrinsics (at processing res)\nfx = 975.0 × 0.5 = 487.5\nfy = 975.0 × 0.5 = 487.5\ncx = 640.0 × 0.5 = 320.0\ncy = 360.0 × 0.5 = 180.0"]
     Scaled --> Use["Used by guidance.py\nand visualizer.py"]
@@ -174,4 +174,4 @@ if isinstance(self.source, int):
     self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, config['height'])
 ```
 
-The video plays at its native resolution. However, `CameraIntrinsics` always scales using `config['camera']['width']`. This means you should set `camera.width` in the config to match the **actual pixel width of your video file**, not an arbitrary target resolution, so that the intrinsics scale to the right value.
+The video plays at its native resolution. `CameraIntrinsics` rescales to the size of the frames it actually receives, so no config change is needed.

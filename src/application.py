@@ -69,6 +69,7 @@ class DrivingAssistant:
 
         self.last_detection_results = None
         self.last_depth_map = None
+        self.last_detection_time = 0.0  # Capture time of the last detected frame
         self.last_depth_ms = 0.0
 
         # State dictionaries passed to other modules
@@ -111,11 +112,13 @@ class DrivingAssistant:
         Runs the core perception pipeline on a single frame.
         """
         detection_conf = self.config.get('detection_model', {})
+        self.intrinsics.set_frame_size(frame.shape[1], frame.shape[0])
         
         # Check if detection should run on this frame
         if self.detector and (self.frame_count % detection_conf.get('process_every_n_frames', 1) == 0):
             target_classes = detection_conf.get('target_classes')
             self.last_detection_results = self.detector.track_objects(frame, target_classes=target_classes)
+            self.last_detection_time = self.camera.frame_time
 
         if self.depth_estimator:
             self.last_depth_map, self.last_depth_ms = self.depth_estimator.estimate_depth(frame)
@@ -142,7 +145,8 @@ class DrivingAssistant:
                 # Pass the self.intrinsics object to the drawing function.
                 annotated_frame = draw_object_details(
                     annotated_frame, self.last_detection_results, self.last_depth_map, 
-                    self.scale_factor, self.track_history, self.distance_buffer, self.intrinsics
+                    self.scale_factor, self.track_history, self.distance_buffer, self.intrinsics,
+                    self.last_detection_time
                 )
         
         new_frame_time = time.time()

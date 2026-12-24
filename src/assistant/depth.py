@@ -10,11 +10,16 @@ from src.assistant.trt_model import TrtModel
 
 
 # --- MiDaS-specific preprocessing ---
+# ImageNet statistics, as in the official MiDaS small transform.
+MIDAS_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+MIDAS_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+
 def midas_preprocess(frame):
     """Converts a BGR frame to a normalized float tensor for the MiDaS model."""
     img = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     img = cv2.resize(img, (256, 256))
     img = img.astype(np.float32) / 255.0
+    img = (img - MIDAS_MEAN) / MIDAS_STD
     img = img.transpose(2, 0, 1)
     return torch.from_numpy(img).unsqueeze(0)
 
@@ -34,6 +39,9 @@ class DepthEstimator:
         self.device = torch.device("cuda")
         self.model = TrtModel(self.engine_path)
         self.output_shape = self.model.output_shape
+
+        # Set from the first usable frame, then kept for the whole run.
+        self.depth_reference = None
 
         self.model_type = 'unknown'
         if 'depth_anything' in self.engine_path.lower():
@@ -57,14 +65,14 @@ class DepthEstimator:
         Runs depth estimation on a single BGR frame.
 
         Returns:
-            depth_map (np.ndarray): Inverse-depth map normalized to [0, 255],
-                float32, same spatial resolution as the input frame.
+            depth_map (np.ndarray): Inverse-depth map, float32, scaled so
+                that the first frame spans up to 255, same spatial resolution as the input frame.
             inference_time_ms (float): TensorRT inference time in milliseconds.
         """
         original_height, original_width = frame.shape[:2]
 
         if self.model_type == 'depth_anything':
-            inputs = self.processor(images=frame, return_tensors="pt").to(self.device)
+            inputs = self.processor(images=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), return_tensors="pt").to(self.device)
             processed_input = inputs['pixel_values']
         else:  # MiDaS
             processed_input = self.processor(frame).to(self.device)
@@ -87,8 +95,20 @@ class DepthEstimator:
             align_corners=False,
         ).squeeze().cpu().numpy()
 
-        # Both models output inverse depth. Normalize to a consistent 0-255
-        # range so the guidance module can use the same scale logic for both.
-        depth_map = cv2.normalize(depth_map, None, 0, 255, cv2.NORM_MINMAX, cv2.CV_32F)
+        return self._scale_depth(depth_map), inference_time_ms
 
-        return depth_map, inference_time_ms
+    def _scale_depth(self, depth_map):
+        """
+        Brings both models to a similar range with one constant factor.
+
+        Stretching every frame to its own min and max would change the meaning
+        of a depth value whenever the scene changes, so the scale factor learned
+        on earlier frames would no longer apply.
+        """
+        depth_map = np.maximum(depth_map, 0).astype(np.float32)
+        if self.depth_reference is None:
+            peak = float(depth_map.max())
+            if peak <= 1e-6:
+                return depth_map  # Blank frame: wait for a usable one
+            self.depth_reference = peak
+        return depth_map * (255.0 / self.depth_reference)

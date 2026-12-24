@@ -1,8 +1,9 @@
 # In: src/assistant/guidance.py
 
 import numpy as np
-import cv2
 from collections import deque
+
+from src.utils.helpers import mask_to_frame
 
 # --- Constants ---
 # Assumed real-world height for a person used for scale calibration.
@@ -73,12 +74,11 @@ def calculate_scale_from_person(detection_results, depth_map, smoothed_depths, i
             if person_depth is None: continue
 
             mask = detection_results.masks.data[i].cpu().numpy()
-            resized_mask = cv2.resize(mask, (map_width, map_height), interpolation=cv2.INTER_NEAREST)
-            person_pixels_y, _ = np.where(resized_mask > 0)
+            person_pixels_y, _ = np.where(mask_to_frame(mask, map_height, map_width))
             if len(person_pixels_y) == 0: continue
-            pixel_height = np.max(person_pixels_y) - np.min(person_pixels_y)
+            pixel_height = np.max(person_pixels_y) - np.min(person_pixels_y) + 1
 
-            if pixel_height == 0 or person_depth == 0: continue
+            if person_depth <= 0: continue
 
             # Based on similar triangles: Scale = (RealHeight * FocalLength * RelativeDepth) / PixelHeight
             # This now uses the passed, correctly-scaled 'intrinsics.fy' value.
@@ -94,9 +94,7 @@ def get_depth_from_mask(mask, depth_map):
     Calculates the median depth value from the area defined by a segmentation mask.
     """
     target_height, target_width = depth_map.shape[:2]
-    resized_mask = cv2.resize(mask, (target_width, target_height), interpolation=cv2.INTER_NEAREST)
-    
-    object_depths = depth_map[resized_mask.astype(bool)]
+    object_depths = depth_map[mask_to_frame(mask, target_height, target_width)]
     
     if object_depths.size == 0: return 0.0
     
@@ -116,6 +114,10 @@ def _calculate_instant_speed(tracker_id, current_pos_3d, current_pos_2d, current
     speed_kph = None
     if tracker_id in speed_history:
         prev_pos_3d, prev_pos_2d, prev_time = speed_history[tracker_id]
+
+        # Same detection drawn again (detection runs every N frames): no new motion.
+        if current_time <= prev_time:
+            return None
         
         pixel_distance = np.linalg.norm(np.array(current_pos_2d) - np.array(prev_pos_2d))
 
@@ -134,13 +136,14 @@ def _calculate_instant_speed(tracker_id, current_pos_3d, current_pos_2d, current
 def get_smoothed_speed(tracker_id, current_pos_3d, current_pos_2d, current_time):
     """
     Calculates and returns a smoothed speed value for a tracked object.
+
+    current_time is when the frame was captured, in seconds. For a video file
+    it must be the position in the video, not the time spent processing it.
     """
     instant_speed_kph = _calculate_instant_speed(tracker_id, current_pos_3d, current_pos_2d, current_time)
-    
-    smoothed_speed_kph = None
+
+    speed_deque = speed_buffer.setdefault(tracker_id, deque(maxlen=5))
     if instant_speed_kph is not None:
-        speed_deque = speed_buffer.setdefault(tracker_id, deque(maxlen=5))
         speed_deque.append(instant_speed_kph)
-        smoothed_speed_kph = np.mean(speed_deque)
-        
-    return smoothed_speed_kph
+
+    return np.mean(speed_deque) if speed_deque else None

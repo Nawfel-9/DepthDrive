@@ -2,16 +2,16 @@
 
 import cv2
 import numpy as np
-import time
 from collections import deque
 
 # Import the functions we need from our other modules
 from src.assistant.guidance import get_smoothed_speed, convert_to_meters, get_depth_from_mask
 from src.utils.helpers import reproject_to_3d
 
-def draw_object_details(frame, detection_results, depth_map, scale_factor, track_history, distance_buffer, intrinsics):
+def draw_object_details(frame, detection_results, depth_map, scale_factor, track_history, distance_buffer, intrinsics, frame_time):
     """
     Processes each detected object to draw its trail, distance, and speed.
+    frame_time is the capture time (seconds) of the frame the detections come from.
     """
     if detection_results.masks is None:
         return frame
@@ -39,7 +39,7 @@ def draw_object_details(frame, detection_results, depth_map, scale_factor, track
             center_point_2d[0], center_point_2d[1], smoothed_distance, intrinsics
         )
         
-        speed_kph = get_smoothed_speed(tracker_id, current_pos_meters, center_point_2d, time.time())
+        speed_kph = get_smoothed_speed(tracker_id, current_pos_meters, center_point_2d, frame_time)
         
         # --- Drawing ---
         history = track_history.setdefault(tracker_id, deque(maxlen=20))

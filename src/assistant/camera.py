@@ -1,3 +1,5 @@
+import time
+
 import cv2
 
 class Camera:
@@ -8,6 +10,8 @@ class Camera:
     def __init__(self, config):
         self.source = config['source']
         self.cap = None
+        self.frame_time = 0.0  # Capture time of the last frame, in seconds
+        self._frames_read = 0
 
         print(f"Attempting to open video source: {self.source}")
         
@@ -24,6 +28,12 @@ class Camera:
                 raise IOError(f"Cannot open video source: {self.source} with any backend.")
             print("Successfully opened with default backend.")
 
+        # Files are timed by their own frame rate; live sources by the clock.
+        frame_total = self.cap.get(cv2.CAP_PROP_FRAME_COUNT)
+        file_fps = self.cap.get(cv2.CAP_PROP_FPS)
+        is_file = not isinstance(self.source, int) and frame_total > 0 and file_fps > 0
+        self.file_fps = file_fps if is_file else None
+
         self.cap.set(cv2.CAP_PROP_BUFFERSIZE, config.get('buffer_size', 1))
         
         if isinstance(self.source, int):
@@ -35,6 +45,12 @@ class Camera:
 
     def get_frame(self):
         ret, frame = self.cap.read()
+        if ret:
+            if self.file_fps:
+                self.frame_time = self._frames_read / self.file_fps
+            else:
+                self.frame_time = time.monotonic()
+            self._frames_read += 1
         return ret, frame
 
     def release(self):
