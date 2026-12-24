@@ -1,0 +1,22 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+const h = data.height.filter((r) => r[0] > 1.5), X = (v: number) => 50 + ((v - 1.5) / 0.5) * 280, Y = (v: number) => 220 - ((v - 16) / 8) * 180;
+const o = data.offset, U = (v: number) => 430 + (v / 40) * 300, V = (v: number) => 220 - (v / 42) * 180;
+---
+<Fig n={4} h={290} alt="Left: a person taller or shorter than 1.75 m shifts all distances. Right: an offset in the depth model makes far objects look closer.">
+  <Fragment slot="art">
+    <text x="0" y="16" class="p">a</text><text x="16" y="16" class="h">The person is not 1.75 m tall</text>
+    {[16, 18, 20, 22, 24].map((v) => <g><path d={`M50 ${Y(v)}H330`} class={v === 20 ? 'l dash' : 'l thin'} /><text x="42" y={Y(v) + 4} class="s e">{v}</text></g>)}
+    <path d={'M' + h.map((r) => `${X(r[0])} ${Y(r[1])}`).join('L')} class="l sun" style="stroke-width:2.4" />{h.map((r) => <circle cx={X(r[0])} cy={Y(r[1])} r="5" class="fsun" />)}
+    <path d="M50 220H330" class="l" />{h.map((r) => <text x={X(r[0])} y="240" class="s c">{r[0].toFixed(2)}</text>)}<text x="330" y="262" class="s e">real height, m</text><text x="60" y="58" class="s">car at 20 m, distance shown</text>
+    <text x="390" y="16" class="p">b</text><text x="406" y="16" class="h">The depth model has an offset</text>
+    {[0, 10, 20, 30, 40].map((v) => <g><path d={`M430 ${V(v)}H730`} class="l thin" /><text x="422" y={V(v) + 4} class="s e">{v}</text><text x={U(v)} y="240" class="s c">{v}</text></g>)}
+    <path d={`M430 220L730 ${V(40)}`} class="l dash" />
+    {[2, 3].map((k) => <path d={'M' + o.map((r) => `${U(r[0])} ${V(r[k])}`).join('L')} class={`l ${k === 2 ? 'grid' : 'sun'}`} style="stroke-width:2.4" />)}
+    <path d={`M${U(8)} 220V48`} class="l thin dash" /><text x={U(8) + 6} y="58" class="s">person at 8 m</text>
+    <text x="736" y={V(34.4) + 4} class="gridt">5</text><text x="736" y={V(30.35) + 6} class="sunt">10</text><text x="738" y={V(40)} class="s">0</text>
+    <path d="M430 220H730" class="l" /><text x="730" y="262" class="s e">true distance, m</text>
+  </Fragment>
+  <slot />
+</Fig>

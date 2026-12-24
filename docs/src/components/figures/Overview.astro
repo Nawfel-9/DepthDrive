@@ -1,0 +1,29 @@
+---
+import Fig from '../Fig.astro';
+// The same scene three times: the image, its depth map, and the view from above
+const scene = [0, 262];
+---
+<Fig n={1} h={270} alt="A road scene with a person and a car. The program outlines both, estimates depth for each pixel, and places them on a map with distance and speed.">
+  <Fragment slot="art">
+    {['Find the objects', 'Estimate relative depth', 'Place them in meters'].map((t, i) => <g><text x={i * 262} y="18" class="p">{'abc'[i]}</text><text x={i * 262 + 16} y="18" class="h">{t}</text></g>)}
+    {scene.map((o, k) => <g>
+      <clipPath id={`f1${k}`}><rect x={o} y="34" width="230" height="150" /></clipPath>
+      <g clip-path={`url(#f1${k})`}>
+        <rect x={o} y="34" width="230" height="150" fill={k ? 'var(--ink)' : 'var(--grid)'} opacity={k ? 0.92 : 0.1} />
+        <path d={`M${o + 108} 92L${o - 50} 190H${o + 280}L${o + 122} 92Z`} fill={k ? 'var(--grid)' : 'var(--ink)'} opacity={k ? 0.25 : 0.14} />
+        {k ? <path d={`M${o + 75} 124L${o - 50} 190H${o + 280}L${o + 155} 124Z`} fill="var(--grid)" opacity=".35" /> : <path d={`M${o + 115} 98V190`} class="l dash" style="stroke:var(--paper);stroke-width:3" />}
+        <g fill={k ? 'var(--sun)' : 'var(--ink-2)'}><circle cx={o + 48} cy="82" r="8" /><path d={`M${o + 38} 94q10-6 20 0l-2 32h-3l-2 32h-6l-2-32h-3z`} /></g>
+        <g fill={k ? 'var(--sun)' : 'var(--ink-2)'} opacity={k ? 0.55 : 1}><path d={`M${o + 142} 112l6-13h28l6 13z`} /><rect x={o + 138} y="110" width="48" height="16" rx="3" /><rect x={o + 143} y="124" width="8" height="7" /><rect x={o + 173} y="124" width="8" height="7" /></g>
+      </g>
+      {!k && <g><rect x={o + 32} y="70" width="32" height="92" class="l sun" /><rect x={o + 133} y="94" width="58" height="41" class="l sun" /></g>}
+    </g>)}
+    <text x="0" y="206" class="s">YOLO11 outlines and follows them</text><text x="262" y="206" class="s">bright = near, no unit</text>
+    <path d="M654 180L560 40M654 180L748 40" class="l thin" />{[1, 2, 3].map((i) => <path d={`M${654 - 27 * i} ${180 - 40 * i}Q654 ${180 - 52 * i} ${654 + 27 * i} ${180 - 40 * i}`} class="l thin" />)}
+    <path d="M646 184h16l-8-11z" class="fgrid" /><circle cx="630" cy="128" r="6" class="fsun" /><rect x="664" y="72" width="12" height="20" rx="3" class="fsun" />
+    <text x="620" y="124" class="e">8 m</text><text x="684" y="80">20 m</text><text x="684" y="96" class="s">30 km/h</text>
+    <text x="524" y="206" class="s">the person gives the scale</text>
+    <path d="M492 109H514" class="l" marker-end="url(#a1)" /><path d="M232 109H256" class="l" marker-end="url(#a1)" />
+    <text x="0" y="240">One ordinary camera replaces a pair of cameras or a laser sensor.</text>
+  </Fragment>
+  <slot />
+</Fig>

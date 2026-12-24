@@ -1,0 +1,23 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+const s = data.speed as Record<string, { clean: (number | null)[]; noisy: (number | null)[] }>;
+const X = (i: number) => 430 + (i / 47) * 310, Y = (v: number) => 220 - (v / 60) * 180;
+const path = (d: (number | null)[]) => 'M' + d.map((v, i) => [v, i] as const).filter((p) => p[0] !== null).map(([v, i]) => `${X(i).toFixed(1)} ${Y(v!).toFixed(1)}`).join('L');
+const car = (x: number, y: number, k: number) => `M${x - 24 * k} ${y}v${-10 * k}l${6 * k} ${-3 * k}l${5 * k} ${-12 * k}h${26 * k}l${5 * k} ${12 * k}l${6 * k} ${3 * k}v${10 * k}z`;
+---
+<Fig n={5} h={280} alt="Left: a car approaching from 30 to 28 metres barely changes on screen. Right: measured speeds settle near the true speeds within about one second.">
+  <Fragment slot="art">
+    <text x="0" y="16" class="p">a</text><text x="16" y="16" class="h">Half a second at 15 km/h</text>
+    <rect x="0" y="34" width="340" height="150" class="tgrid" /><path d="M160 92L10 184H330L180 92Z" class="tmodel" />
+    <path d={car(178, 118, 0.72)} class="l" style="fill:none" stroke-dasharray="4 3" /><path d={car(180, 121, 0.77)} fill="var(--sun)" opacity=".75" />
+    <text x="214" y="80">moves 2 pixels on screen</text><text x="214" y="98" class="s">but 2 m on the road</text><path d="M212 86L196 102" class="l" />
+    <text x="0" y="210">Counting pixels, it looks parked.</text><text x="0" y="230" class="s">The program now compares positions in meters.</text>
+    <text x="390" y="16" class="p">b</text><text x="406" y="16" class="h">Speed shown, km/h</text>
+    {[0, 15, 30, 50].map((v) => <g><path d={`M430 ${Y(v)}H740`} class={v ? 'l dash' : 'l'} style={v ? 'stroke:var(--ink-2);stroke-width:.9' : ''} /><text x="422" y={Y(v) + 4} class="s e">{v}</text></g>)}
+    {['15', '30', '50'].map((v) => <g><path d={path(s[v].noisy)} class="l sun" style="stroke-width:1.3;opacity:.8" /><path d={path(s[v].clean)} class="l grid" style="stroke-width:2.4" /></g>)}
+    {[0, 1, 2].map((t) => <text x={430 + (t * 24 * 310) / 47 - (t === 2 ? 6 : 0)} y="240" class="s c">{t} s</text>)}
+    <path d="M430 262h22" class="l grid" style="stroke-width:2.4" /><text x="458" y="266">exact depth</text><path d="M584 262h22" class="l sun" /><text x="612" y="266">depth with 2% noise</text>
+  </Fragment>
+  <slot />
+</Fig>

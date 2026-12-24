@@ -1,0 +1,42 @@
+---
+title: De l’image à la distance
+description: Détection, profondeur relative et personne utilisée comme règle.
+---
+import Ruler from '../../../../components/figures/Ruler.astro';
+import Eq from '../../../../components/Eq.astro';
+
+## Trouver et suivre les objets
+
+**YOLO11n-seg** trouve les personnes et les voitures et trace le contour exact de chacune, appelé masque. Un algorithme de suivi, ByteTrack, donne un numéro à chaque objet et le garde d'une image à l'autre. Sans ce numéro, la vitesse ne pourrait pas être calculée.
+
+## Estimer la profondeur
+
+Un second réseau, **Depth Anything V2 Small** ou **MiDaS Small**, donne une valeur de profondeur à chaque pixel. Ces réseaux ont appris, sur de nombreuses images, que les lignes parallèles convergent, que les choses lointaines sont petites et que les objets proches cachent les autres.
+
+Leur réponse n'a pas d'unité. Une valeur plus haute signifie plus proche, mais le réseau ne distingue pas une petite scène proche d'une grande scène lointaine. Pour un objet de valeur <Eq inline tex="d" />, la distance est
+
+<Eq tex={String.raw`Z = \frac{S}{d}`} />
+
+où l'échelle <Eq inline tex="S" /> est inconnue. La trouver est le problème central du projet.
+
+La valeur de profondeur d'un objet est la **médiane** sur son masque, pour que quelques pixels faux au bord ne comptent pas. La sortie du réseau est multipliée par une constante, fixée à la première image. L'ajuster à chaque image changerait le sens de <Eq inline tex="d" /> chaque fois que la scène change.
+
+## Une personne comme règle
+
+<Ruler>La personne, l'objectif et l'image forment deux triangles de même forme.</Ruler>
+
+Les personnes sont une référence pratique, car la plupart des adultes ont une taille proche, fixée ici à 1,75 m. Avec la distance focale <Eq inline tex="f" /> de la caméra et la hauteur <Eq inline tex="h" /> de la personne en pixels, la géométrie donne sa distance. La comparer à sa valeur de profondeur donne l'échelle :
+
+<Eq tex={String.raw`S = \frac{f \cdot 1{,}75 \cdot d_{\text{personne}}}{h}`} />
+
+La même échelle vaut alors pour **tous les objets de l'image**, y compris les voitures dont on ne connaît pas la taille.
+
+## Garder une échelle stable
+
+Une seule mesure n'est pas fiable : une personne peut être accroupie ou en partie cachée. Trois règles protègent l'échelle.
+
+- Chaque nouvelle mesure compte pour 10 %, et l'échelle précédente pour 90 %.
+- Les valeurs hors de l'intervalle de 50 à 5 000 sont ignorées.
+- Quand personne n'est visible, la dernière échelle est conservée.
+
+Avant la première personne, le programme utilise une valeur par défaut qui ne sait rien de la scène.

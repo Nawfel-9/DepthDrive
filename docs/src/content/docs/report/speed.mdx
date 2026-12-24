@@ -1,0 +1,30 @@
+---
+title: Speed
+description: Positions in meters, compared over half a second.
+---
+import Speed from '../../../components/figures/Speed.astro';
+import Eq from '../../../components/Eq.astro';
+
+## From pixels to positions
+
+Knowing the distance <Eq inline tex="Z" /> of an object, the camera model turns the center of its box <Eq inline tex="(u, v)" /> into a position in meters:
+
+<Eq tex={String.raw`X = \frac{(u - c_x)\,Z}{f} \qquad Y = \frac{(v - c_y)\,Z}{f}`} />
+
+where <Eq inline tex="(c_x, c_y)" /> is the center of the image. Speed is the distance between two such positions divided by the time between them.
+
+Time comes from the video, not from the clock. If the computer needs a minute to process ten seconds of video, the speeds remain correct.
+
+## Why half a second?
+
+Distances fluctuate slightly from one frame to the next. At 24 frames per second, a fluctuation of 20 cm would look like 17 km/h. Over half a second, the same fluctuation adds less than 1.5 km/h. The program therefore compares the current position with the one half a second earlier.
+
+A movement smaller than 3% of the object's distance is treated as noise, and the speed is zero. The final value is the average of the last five.
+
+<Speed>Why pixels mislead (a), and simulated cars driving towards the camera (b).</Speed>
+
+An earlier version measured movement in pixels between two consecutive frames and set the speed to zero below 2 pixels. **A car driving straight towards the camera then appeared to be parked**, because it hardly moves in the image: simulated cars at 15 and 30 km/h were shown at 0 and 0.5 km/h. Measuring in meters solved this.
+
+## Speed relative to the camera
+
+The result is the speed relative to the camera. With a fixed camera, it is the speed on the road. In a moving car, it is the difference between the two vehicles.

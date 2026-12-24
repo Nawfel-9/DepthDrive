@@ -1,0 +1,28 @@
+---
+title: Measuring the road with one camera
+description: Distance and speed of people and cars, in real time, from a single video.
+---
+import Overview from '../../components/figures/Overview.astro';
+
+<p class="byline">Naoufal El Khamkhoumi</p>
+
+<p class="abstract">DepthDrive watches a road through an ordinary camera and shows how far away each person and car is, and how fast it moves. It combines an object detector with a neural network that estimates depth, and is designed for NVIDIA Jetson boards.</p>
+
+<Overview>The three steps applied to every frame.</Overview>
+
+## Main results
+
+| Question | Answer |
+|---|---|
+| How can one camera give meters? | By using people as rulers. Their real height is roughly known, so their height in the image gives the scale of the whole scene. |
+| How fast does it calibrate? | In simulation, the distance of a car at 20 m is within 5% about 1.5 seconds after a person appears. |
+| How exact are the speeds? | In simulation, a car at 30 km/h is shown at 29 to 30 km/h. |
+| Has it been compared with real measurements? | No. The neural networks and the camera add errors that the simulation does not include. |
+
+The last point matters: **do not use DepthDrive for safety decisions.**
+
+## Where to start
+
+- To understand the principle, read [From image to distance](./report/pipeline/).
+- To see how the calculation was tested, go to [Tests](./report/tests/).
+- To run it on a video, open [Install and run](./guide/install/).

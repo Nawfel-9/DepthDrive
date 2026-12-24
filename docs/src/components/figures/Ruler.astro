@@ -1,0 +1,17 @@
+---
+import Fig from '../Fig.astro';
+---
+<Fig n={2} h={270} alt="A person of known height, seen through a camera. Similar triangles link their height in pixels to their distance.">
+  <Fragment slot="art">
+    <path d="M30 210H740" class="l" />
+    <path d="M150 132L640 40M150 132L640 210" class="l grid" style="stroke-width:1.2" /><path d="M150 132L60 149M150 132L60 118" class="l grid" style="stroke-width:1.2" />
+    <rect x="146" y="112" width="8" height="40" class="box" /><path d="M60 104V163" class="l" style="stroke-width:3" /><path d="M60 118V149" class="l sun" style="stroke-width:5" />
+    <g fill="var(--ink-2)"><circle cx="640" cy="54" r="14" /><path d="M622 76q18-10 36 0l-3 62h-5l-4 72h-12l-4-72h-5z" /></g>
+    <path d="M690 40V210" class="l sun" marker-start="url(#as2)" marker-end="url(#as2)" /><text x="700" y="122" class="mr">H</text><text x="700" y="140" class="s">1.75 m</text>
+    <path d="M60 232H146" class="l" marker-start="url(#a2)" marker-end="url(#a2)" /><text x="103" y="254" class="mr c">f</text>
+    <path d="M154 232H640" class="l" marker-start="url(#a2)" marker-end="url(#a2)" /><text x="397" y="254" class="mr c">Z</text>
+    <text x="46" y="138" class="mr e">h</text><text x="60" y="92" class="c">image</text><text x="150" y="92" class="c">lens</text>
+    <text x="300" y="30" class="m">Z = f · H / h</text><text x="300" y="50" class="s">height in pixels gives the distance</text>
+  </Fragment>
+  <slot />
+</Fig>

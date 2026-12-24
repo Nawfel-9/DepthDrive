@@ -39,7 +39,7 @@ def draw_object_details(frame, detection_results, depth_map, scale_factor, track
             center_point_2d[0], center_point_2d[1], smoothed_distance, intrinsics
         )
         
-        speed_kph = get_smoothed_speed(tracker_id, current_pos_meters, center_point_2d, frame_time)
+        speed_kph = get_smoothed_speed(tracker_id, current_pos_meters, frame_time)
         
         # --- Drawing ---
         history = track_history.setdefault(tracker_id, deque(maxlen=20))

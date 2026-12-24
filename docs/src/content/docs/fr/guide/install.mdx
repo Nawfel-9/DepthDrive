@@ -1,0 +1,65 @@
+---
+title: Installer et lancer
+description: Préparer les modèles et démarrer le programme.
+---
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+Il faut une NVIDIA Jetson, ou un ordinateur avec une carte NVIDIA, CUDA et **TensorRT 8**.
+
+<Aside type="caution" title="Version de TensorRT">
+TensorRT 10 et les versions suivantes ont supprimé des fonctions utilisées par ce programme.
+</Aside>
+
+<Steps>
+
+1. **Récupérer le code**
+
+   ```bash
+   git clone https://github.com/Nawfel-9/DepthDrive.git
+   cd DepthDrive
+   mkdir -p models data/raw
+   ```
+
+2. **Installer PyTorch et TensorRT**
+
+   Sur une Jetson, suivez le guide [PyTorch for Jetson](https://forums.developer.nvidia.com/t/pytorch-for-jetson/72048) de NVIDIA. TensorRT est inclus dans JetPack. Sur un ordinateur, utilisez le [sélecteur PyTorch](https://pytorch.org/get-started/locally/) et le [guide TensorRT](https://docs.nvidia.com/deeplearning/tensorrt/install-guide/) de NVIDIA.
+
+3. **Installer les autres bibliothèques**
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. **Préparer le détecteur**
+
+   Téléchargez `yolo11n-seg.pt` depuis [Ultralytics](https://docs.ultralytics.com/models/yolo11/) dans `models/`. Sur un ordinateur, mettez d'abord `DEVICE` à `0` dans le script.
+
+   ```bash
+   python scripts/export_yolo.py
+   ```
+
+5. **Préparer le modèle de profondeur**
+
+   ```bash
+   python scripts/export_depth_anything.py
+   trtexec --onnx=models/depth_anything_v2_small.onnx \
+           --saveEngine=models/depth_anything_v2_small.engine --fp16
+   ```
+
+6. **Démarrer**
+
+   Indiquez la vidéo ou la caméra dans `configs/main_config.yaml`, puis :
+
+   ```bash
+   python -m src.main
+   ```
+
+   Appuyez sur `q` pour quitter. Le temps de chaque image est enregistré dans `logs/`.
+
+</Steps>
+
+## Étalonner votre caméra
+
+La distance focale de `src/assistant/intrinsics.py` est une estimation de 975 pixels pour une image de 1 280 pixels de large. Pour votre caméra, photographiez un damier imprimé sous 20 à 30 angles et utilisez `calibrateCamera` d'OpenCV. Le script complet est dans [les notes d'étalonnage](https://github.com/Nawfel-9/DepthDrive/blob/main/docs/camera-and-calibration.md) (en anglais).
+
+C'est la façon la plus simple d'améliorer la précision, car une erreur de 10 % sur la focale est une erreur de 10 % sur chaque distance.

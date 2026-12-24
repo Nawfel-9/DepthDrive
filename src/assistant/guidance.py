@@ -8,10 +8,15 @@ from src.utils.helpers import mask_to_frame
 # --- Constants ---
 # Assumed real-world height for a person used for scale calibration.
 ASSUMED_PERSON_HEIGHT_METERS = 1.75
-# If an object's center moves less than this many pixels between frames,
-# its speed is considered to be zero. This prevents speed from showing on
-# stationary objects due to tiny detection jitters.
-PIXEL_MOVEMENT_DEADZONE = 2
+# Speed is measured over this time span. Between two single frames, the noise of
+# the distance estimate is larger than the real movement.
+SPEED_WINDOW_SECONDS = 0.5
+# Shorter spans give no speed yet.
+MIN_SPEED_SPAN_SECONDS = 0.2
+# A movement smaller than this share of the object's distance counts as noise, and
+# the speed is zero. It is measured in meters, not pixels: a car driving straight
+# towards the camera hardly moves in the image.
+MOVEMENT_DEADZONE = 0.03
 
 # --- Module-Level State ---
 # These dictionaries store the state of each tracked object between frames.
@@ -107,40 +112,36 @@ def convert_to_meters(relative_depth, scaling_factor):
     if relative_depth <= 0: return float('inf')
     return scaling_factor / relative_depth
 
-def _calculate_instant_speed(tracker_id, current_pos_3d, current_pos_2d, current_time):
+def _calculate_instant_speed(tracker_id, current_pos_3d, current_time):
     """
-    (Internal helper function) Calculates raw speed, now with a pixel dead zone.
+    (Internal helper function) Speed in km/h from the movement over the last half second.
+    Returns None when there is nothing new to measure.
     """
-    speed_kph = None
-    if tracker_id in speed_history:
-        prev_pos_3d, prev_pos_2d, prev_time = speed_history[tracker_id]
+    samples = speed_history.setdefault(tracker_id, deque())
+    # Same detection drawn again (detection runs every N frames): no new motion.
+    if samples and current_time <= samples[-1][1]:
+        return None
+    samples.append((current_pos_3d, current_time))
+    while len(samples) > 2 and samples[1][1] <= current_time - SPEED_WINDOW_SECONDS:
+        samples.popleft()
 
-        # Same detection drawn again (detection runs every N frames): no new motion.
-        if current_time <= prev_time:
-            return None
-        
-        pixel_distance = np.linalg.norm(np.array(current_pos_2d) - np.array(prev_pos_2d))
+    previous_pos_3d, previous_time = samples[0]
+    time_delta_seconds = current_time - previous_time
+    if time_delta_seconds < MIN_SPEED_SPAN_SECONDS:
+        return None
+    distance_meters = np.linalg.norm(np.array(current_pos_3d) - np.array(previous_pos_3d))
+    if distance_meters < MOVEMENT_DEADZONE * abs(current_pos_3d[2]):
+        return 0.0
+    return distance_meters / time_delta_seconds * 3.6
 
-        if pixel_distance < PIXEL_MOVEMENT_DEADZONE:
-            speed_kph = 0.0
-        else:
-            distance_meters = np.linalg.norm(np.array(current_pos_3d) - np.array(prev_pos_3d))
-            time_delta_seconds = current_time - prev_time
-            if time_delta_seconds > 0:
-                speed_mps = distance_meters / time_delta_seconds
-                speed_kph = speed_mps * 3.6
-            
-    speed_history[tracker_id] = (current_pos_3d, current_pos_2d, current_time)
-    return speed_kph
-
-def get_smoothed_speed(tracker_id, current_pos_3d, current_pos_2d, current_time):
+def get_smoothed_speed(tracker_id, current_pos_3d, current_time):
     """
     Calculates and returns a smoothed speed value for a tracked object.
 
     current_time is when the frame was captured, in seconds. For a video file
     it must be the position in the video, not the time spent processing it.
     """
-    instant_speed_kph = _calculate_instant_speed(tracker_id, current_pos_3d, current_pos_2d, current_time)
+    instant_speed_kph = _calculate_instant_speed(tracker_id, current_pos_3d, current_time)
 
     speed_deque = speed_buffer.setdefault(tracker_id, deque(maxlen=5))
     if instant_speed_kph is not None:

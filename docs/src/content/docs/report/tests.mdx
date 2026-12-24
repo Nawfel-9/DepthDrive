@@ -1,0 +1,50 @@
+---
+title: Tests
+description: The calculation checked on a simulated scene where the truth is known.
+---
+import Calibration from '../../../components/figures/Calibration.astro';
+import Errors from '../../../components/figures/Errors.astro';
+import Shot from '../../../components/Shot.astro';
+import screenshot from '../../../assets/screenshot.png';
+
+No recording with measured distances was available. The calculation was tested on a **simulated scene** instead: a person at 8 m and a car at 20 m, seen by a camera of 640 × 360 pixels. The masks and depth values are generated from the true positions and given to the project's own code.
+
+This checks the geometry, the calibration and the speed. It does not measure the errors of the two neural networks.
+
+## Calibration
+
+<Calibration>Distance shown for the car while the scale adapts to the person.</Calibration>
+
+The default scale gives 62 m for a car at 20 m. Once a person is visible, the error falls below 5% in about 1.5 seconds and the value settles at 20.1 m. **Without anyone in the picture, the wrong distance remains.**
+
+## Sources of error
+
+| Situation | Distance shown for a car at 20 m |
+|---|---|
+| Everything exact | 20.1 m |
+| The person is 1.55 m tall | 22.7 m |
+| The person is 1.95 m tall | 17.9 m |
+| The person is a child of 1.20 m | 29.2 m |
+| The focal length is wrong by 10% | 18.2 m or 22.2 m |
+| Depth and outline have 5% noise | 4.2% error on average |
+
+<Errors>Effect of the person's real height (a) and of an offset in the depth values (b). Offsets of 5 and 10 are to be compared with a depth value of 112 for the person.</Errors>
+
+Height and focal length change all distances by the same proportion. The offset is more serious because it grows with distance: a car at 40 m can appear at 30 m. Depth networks do have such an offset, and the program does not correct it. **Objects much farther away than the reference person are the least reliable.**
+
+## Speed
+
+| True speed | Exact depth | Depth with 2% noise |
+|---|---|---|
+| parked | not tested | 0 km/h |
+| 15 km/h | 14.9 | 14.2 |
+| 30 km/h | 30.0 | 29.3 |
+| 50 km/h | 50.2 | 49.4 |
+
+Average over the second half of two seconds of video, for a car driving straight towards the camera.
+
+## A real frame
+
+<Shot n={6} src={screenshot} alt="Street seen from a parked position. Four cars are outlined, with their number, distance and speed written above them." fr="Rue vue depuis une position fixe. Quatre voitures sont détourées, avec leur numéro, leur distance et leur vitesse.">The program on a real street, recorded before the speed correction.</Shot>
+
+Detection, outlines and tracking work well here. The distances do not: the scale still shows 3,000, the default value, because no person has been seen. The taxi is much closer than 33.7 m.

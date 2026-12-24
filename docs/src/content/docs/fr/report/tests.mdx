@@ -1,0 +1,50 @@
+---
+title: Tests
+description: Le calcul vérifié sur une scène simulée dont la vérité est connue.
+---
+import Calibration from '../../../../components/figures/Calibration.astro';
+import Errors from '../../../../components/figures/Errors.astro';
+import Shot from '../../../../components/Shot.astro';
+import screenshot from '../../../../assets/screenshot.png';
+
+Aucun enregistrement avec des distances mesurées n'était disponible. Le calcul a donc été testé sur une **scène simulée** : une personne à 8 m et une voiture à 20 m, vues par une caméra de 640 × 360 pixels. Les masques et les profondeurs sont générés à partir des vraies positions et donnés au code même du projet.
+
+Cela vérifie la géométrie, l'étalonnage et la vitesse, mais ne mesure pas les erreurs des deux réseaux de neurones.
+
+## Étalonnage
+
+<Calibration>Distance affichée pour la voiture pendant que l'échelle s'adapte à la personne.</Calibration>
+
+L'échelle par défaut donne 62 m pour une voiture à 20 m. Dès qu'une personne est visible, l'erreur passe sous 5 % en environ 1,5 seconde et la valeur se stabilise à 20,1 m. **Sans personne dans l'image, la mauvaise distance reste affichée.**
+
+## Sources d'erreur
+
+| Situation | Distance affichée pour une voiture à 20 m |
+|---|---|
+| Tout est exact | 20,1 m |
+| La personne mesure 1,55 m | 22,7 m |
+| La personne mesure 1,95 m | 17,9 m |
+| La personne est un enfant de 1,20 m | 29,2 m |
+| La distance focale est fausse de 10 % | 18,2 m ou 22,2 m |
+| Profondeur et contour ont 5 % de bruit | 4,2 % d'erreur en moyenne |
+
+<Errors>Effet de la taille réelle de la personne (a) et d'un décalage des profondeurs (b). Les décalages de 5 et 10 sont à comparer à la valeur de 112 de la personne.</Errors>
+
+La taille et la focale changent toutes les distances dans la même proportion. Le décalage est plus grave, car il augmente avec la distance : une voiture à 40 m peut apparaître à 30 m. Les réseaux de profondeur ont bien un tel décalage, et le programme ne le corrige pas. **Les objets beaucoup plus loin que la personne de référence sont les moins fiables.**
+
+## Vitesse
+
+| Vraie vitesse | Profondeur exacte | Profondeur bruitée à 2 % |
+|---|---|---|
+| garée | non testé | 0 km/h |
+| 15 km/h | 14,9 | 14,2 |
+| 30 km/h | 30,0 | 29,3 |
+| 50 km/h | 50,2 | 49,4 |
+
+Moyenne sur la seconde moitié de deux secondes de vidéo, pour une voiture roulant droit vers la caméra.
+
+## Une image réelle
+
+<Shot n={6} src={screenshot} alt="Street seen from a parked position. Four cars are outlined, with their number, distance and speed written above them." fr="Rue vue depuis une position fixe. Quatre voitures sont détourées, avec leur numéro, leur distance et leur vitesse.">Le programme dans une vraie rue, avant la correction de la vitesse.</Shot>
+
+La détection, les contours et le suivi fonctionnent bien ici. Les distances, non : l'échelle affiche encore 3 000, la valeur par défaut, car personne n'a été vu. Le taxi est bien plus proche que 33,7 m.

@@ -1,0 +1,41 @@
+---
+title: Code et réglages
+description: Où se trouve chaque étape, et ce qui peut être modifié.
+---
+
+## Du chapitre au code
+
+| Sujet | Fonction | Fichier |
+|---|---|---|
+| Boucle principale | `DrivingAssistant.run` | `src/application.py` |
+| Détection et suivi | `ObjectDetector` | `src/assistant/detection.py` |
+| Profondeur relative | `DepthEstimator` | `src/assistant/depth.py` |
+| Échelle à partir d’une personne | `calculate_scale_from_person` | `src/assistant/guidance.py` |
+| Lissage de l’échelle | `update_scale_factor` | `src/assistant/guidance.py` |
+| Vitesse | `get_smoothed_speed` | `src/assistant/guidance.py` |
+| Focale et taille d’image | `CameraIntrinsics` | `src/assistant/intrinsics.py` |
+| Du pixel aux mètres | `reproject_to_3d` | `src/utils/helpers.py` |
+| Affichage | `draw_object_details` | `src/assistant/visualizer.py` |
+
+## Réglages
+
+Tous les réglages sont dans `configs/main_config.yaml`.
+
+| Réglage | Défaut | Sens |
+|---|---|---|
+| `camera.source` | un fichier vidéo | chemin d’une vidéo, ou numéro d’une webcam |
+| `detection_model.confidence_threshold` | 0.5 | plus bas, il trouve plus d’objets, avec plus d’erreurs |
+| `detection_model.target_classes` | 0, 2 | personnes et voitures, numérotation COCO |
+| `detection_model.process_every_n_frames` | 1 | 2 ou plus réduit le travail et retarde les cadres |
+| `depth_model.engine_path` | Depth Anything V2 | le nom du fichier choisit le modèle |
+| `guidance.scaling_factors` | 3 000 et 2 000 | échelle utilisée avant la première personne |
+| `performance.target_fps` | 24 | limite de l’affichage ; 0 la supprime |
+
+## Tests
+
+```bash
+python -m pytest tests                # géométrie, étalonnage et vitesse
+python docs/evaluation/evaluate.py    # la simulation de ce site
+```
+
+Aucun ne demande de caméra ni de modèle entraîné. Des notes plus détaillées pour les développeurs, en anglais, sont dans le [dossier `docs`](https://github.com/Nawfel-9/DepthDrive/tree/main/docs).

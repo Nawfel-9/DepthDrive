@@ -1,0 +1,28 @@
+---
+title: Mesurer la route avec une seule caméra
+description: Distance et vitesse des personnes et des voitures, en temps réel, à partir d’une seule vidéo.
+---
+import Overview from '../../../components/figures/Overview.astro';
+
+<p class="byline">Naoufal El Khamkhoumi</p>
+
+<p class="abstract">DepthDrive observe la route avec une caméra ordinaire et indique à quelle distance se trouve chaque personne et chaque voiture, et à quelle vitesse elle se déplace. Il combine un détecteur d'objets et un réseau de neurones qui estime la profondeur, et vise les cartes NVIDIA Jetson.</p>
+
+<Overview>Les trois étapes appliquées à chaque image.</Overview>
+
+## Résultats principaux
+
+| Question | Réponse |
+|---|---|
+| Comment une seule caméra peut-elle donner des mètres ? | En utilisant les personnes comme règles. Leur taille réelle est à peu près connue ; leur hauteur dans l'image donne donc l'échelle de toute la scène. |
+| Combien de temps faut-il pour l'étalonnage ? | En simulation, la distance d'une voiture à 20 m est juste à 5 % près environ 1,5 seconde après l'arrivée d'une personne. |
+| Les vitesses sont-elles exactes ? | En simulation, une voiture à 30 km/h est affichée entre 29 et 30 km/h. |
+| A-t-on comparé avec de vraies mesures ? | Non. Les réseaux de neurones et la caméra ajoutent des erreurs absentes de la simulation. |
+
+Le dernier point est important : **n'utilisez pas DepthDrive pour des décisions de sécurité.**
+
+## Par où commencer
+
+- Pour comprendre le principe, lisez [De l'image à la distance](./report/pipeline/).
+- Pour voir comment le calcul a été testé, allez à [Tests](./report/tests/).
+- Pour l'essayer sur une vidéo, ouvrez [Installer et lancer](./guide/install/).

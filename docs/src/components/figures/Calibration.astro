@@ -1,0 +1,17 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+import { line, py } from '../plot';
+const b = { x: 50, y: 34, w: 690, h: 190, lo: 0, hi: 70 }, d = data.calibration;
+---
+<Fig n={3} h={280} alt="The estimate starts at 62 metres and settles near the true 20 metres in about one and a half seconds.">
+  <Fragment slot="art">
+    <text x="0" y="16" class="s">distance shown, m</text>
+    {[0, 20, 40, 60].map((v) => <g><path d={`M50 ${py(b, v)}H740`} class="l thin" /><text x="42" y={py(b, v) + 4} class="s e">{v}</text></g>)}
+    <path d={`M50 ${py(b, 20)}H740`} class="l dash" /><text x="740" y={py(b, 20) + 20} class="e">true distance, 20 m</text>
+    <path d={line(d, b)} class="l sun" style="stroke-width:2.6" /><circle cx="50" cy={py(b, d[0])} r="5" class="fsun" />
+    <text x="66" y={py(b, 62) + 2}>62 m: default scale, before any calibration</text>
+    <path d="M50 224H740" class="l" />{[0, 1, 2, 3].map((s) => <text x={50 + (s * 24 * 690) / 79} y="244" class="s c">{s} s</text>)}<text x="740" y="268" class="s e">time since a person entered the picture</text>
+  </Fragment>
+  <slot />
+</Fig>

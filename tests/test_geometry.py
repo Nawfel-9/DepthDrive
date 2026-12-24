@@ -53,8 +53,24 @@ def test_speed_uses_capture_time_and_ignores_repeated_detections():
     guidance.speed_buffer.clear()
     for i in range(10):  # 0.5 m per frame at 20 fps = 10 m/s = 36 km/h
         for _ in range(3):  # the same detection drawn on three frames
-            speed = guidance.get_smoothed_speed(1, (i * 0.5, 0, 10), (i * 10, 0), i / 20)
+            speed = guidance.get_smoothed_speed(1, (i * 0.5, 0, 10), i / 20)
     assert speed == pytest.approx(36.0)
+
+
+def test_speed_of_a_car_driving_straight_at_the_camera():
+    guidance.speed_history.clear()
+    guidance.speed_buffer.clear()
+    for i in range(30):  # 30 km/h at 24 fps, seen from 30 m
+        speed = guidance.get_smoothed_speed(1, (0, 0, 30 - 30 / 3.6 * i / 24), i / 24)
+    assert speed == pytest.approx(30.0)
+
+
+def test_small_distance_noise_is_not_a_speed():
+    guidance.speed_history.clear()
+    guidance.speed_buffer.clear()
+    for i in range(30):
+        speed = guidance.get_smoothed_speed(1, (0, 0, 20 + 0.2 * (-1) ** i), i / 24)
+    assert speed == 0.0
 
 
 def test_camera_times_a_video_by_its_frame_rate(tmp_path):

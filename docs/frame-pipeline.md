@@ -99,7 +99,7 @@ flowchart TD
 
     Smooth --> Center["center_point_2d = mid-point of xyxy bbox"]
     Center --> Reproject["reproject_to_3d(u, v, smoothed_distance, intrinsics)\n→ (X, Y, Z) in meters"]
-    Reproject --> Speed["get_smoothed_speed(tracker_id, pos_3d, pos_2d, frame_time)\nframe_time = position in the video, or capture time for a live camera"]
+    Reproject --> Speed["get_smoothed_speed(tracker_id, pos_3d, frame_time)\nframe_time = position in the video, or capture time for a live camera"]
 
     Speed --> Trail["update track_history[tracker_id]\ncv2.polylines — cyan trail"]
     Trail --> Label["build label string:\n'ID: N | 2.4m | 12.3 km/h'"]

@@ -1,0 +1,30 @@
+---
+title: Discussion
+description: What works, what does not, and the next steps.
+---
+
+## What the project shows
+
+**A familiar object can replace a sensor.** One person of roughly known height gives a scale to a whole scene, with nothing but arithmetic.
+
+**A simulation finds errors that a demonstration hides.** The speed problem was invisible in videos of crossing traffic and obvious as soon as a car drove towards the simulated camera.
+
+## Limits
+
+| Limit | Consequence |
+|---|---|
+| A person must be visible, entirely, at least once | Without one, distances are arbitrary |
+| All people are assumed to measure 1.75 m | About 10% error for most adults, much more for children |
+| The focal length in the code is an estimate | Every distance is shifted until the camera is calibrated |
+| Depth networks have an unknown offset | Far objects appear closer than they are |
+| Only people and cars are detected | Trucks, bicycles and motorcycles are ignored by default |
+| No comparison with measured distances | The real accuracy is unknown |
+| No published speed measurement on a Jetson | The example frame shows 5 images per second, on unspecified hardware |
+
+## Next steps
+
+1. **Measure the real accuracy** with a tape measure and a parked car, then with a recorded dataset that includes laser distances.
+2. **Correct the offset.** Two people at different distances are enough to estimate both the scale and the offset.
+3. **Use several people** and take the median, instead of the first person found.
+4. **Use a metric depth model.** Versions of Depth Anything V2 trained to give meters exist and could be compared with this method.
+5. **Move to TensorRT 10.** The program uses functions that were removed in that version.

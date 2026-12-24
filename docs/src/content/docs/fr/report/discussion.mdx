@@ -1,0 +1,30 @@
+---
+title: Discussion
+description: Ce qui fonctionne, ce qui ne fonctionne pas, et la suite.
+---
+
+## Ce que montre le projet
+
+**Un objet familier peut remplacer un capteur.** Une personne de taille à peu près connue donne une échelle à toute une scène, avec un simple calcul.
+
+**Une simulation révèle des erreurs qu’une démonstration cache.** Le problème de vitesse était invisible sur des vidéos de trafic transversal, et évident dès qu’une voiture a roulé vers la caméra simulée.
+
+## Limites
+
+| Limite | Conséquence |
+|---|---|
+| Une personne doit être visible, entière, au moins une fois | Sans elle, les distances sont arbitraires |
+| Toutes les personnes sont supposées mesurer 1,75 m | Environ 10 % d’erreur pour la plupart des adultes, bien plus pour les enfants |
+| La distance focale du code est une estimation | Toutes les distances sont décalées tant que la caméra n’est pas étalonnée |
+| Les réseaux de profondeur ont un décalage inconnu | Les objets lointains paraissent plus proches |
+| Seules les personnes et les voitures sont détectées | Camions, vélos et motos sont ignorés par défaut |
+| Aucune comparaison avec des distances mesurées | La précision réelle est inconnue |
+| Aucune mesure de vitesse de calcul publiée sur Jetson | L’image d’exemple indique 5 images par seconde, sur un matériel non précisé |
+
+## Suite possible
+
+1. **Mesurer la précision réelle** avec un mètre ruban et une voiture garée, puis avec des données contenant des distances laser.
+2. **Corriger le décalage.** Deux personnes à des distances différentes suffisent pour estimer à la fois l’échelle et le décalage.
+3. **Utiliser plusieurs personnes** et prendre la médiane, au lieu de la première trouvée.
+4. **Utiliser un modèle de profondeur métrique.** Des versions de Depth Anything V2 entraînées pour donner des mètres existent et pourraient être comparées à cette méthode.
+5. **Passer à TensorRT 10.** Le programme utilise des fonctions supprimées dans cette version.

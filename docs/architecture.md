@@ -87,7 +87,7 @@ The application maintains several dictionaries that accumulate state between fra
 | `smoothed_depth_history` | `DrivingAssistant` → passed to `guidance.py` | Per-object EMA-smoothed depth value (used for scale calibration) |
 | `distance_buffer` | `DrivingAssistant` → passed to `visualizer.py` | Per-object rolling buffer of recent metric distances (used for display smoothing) |
 | `track_history` | `DrivingAssistant` → passed to `visualizer.py` | Per-object deque of 2D center points (used to draw the trail polyline) |
-| `speed_history` | Module-level in `guidance.py` | Per-object previous 3D position + timestamp (used to compute instant speed) |
+| `speed_history` | Module-level in `guidance.py` | Per-object 3D positions + timestamps of the last half second (used to compute speed) |
 | `speed_buffer` | Module-level in `guidance.py` | Per-object rolling buffer of recent speed readings (used for speed smoothing) |
 | `scale_factor` | `DrivingAssistant._initialize_state` | The current calibrated scale constant S (updated every frame a person is visible) |
 

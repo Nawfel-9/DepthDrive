@@ -129,7 +129,7 @@ This smoothed value is what appears on screen. Note: it is **not** fed back into
 
 ## Speed Estimation
 
-Speed is computed from the **change in 3D position** of an object's bounding-box center between consecutive frames.
+Speed is computed from the **change in 3D position** of an object's bounding-box center over half a second.
 
 ### 3D Reprojection
 
@@ -143,39 +143,28 @@ Z = smoothed_distance   (meters)
 
 This gives a 3D point `(X, Y, Z)` in camera coordinates (meters), where Z is depth, X is horizontal offset, Y is vertical offset.
 
-### Instant Speed Calculation
+### Speed over a window
 
-```mermaid
-flowchart TD
-    Call(["get_smoothed_speed called\nfor tracker_id"]) --> History{tracker_id in\nspeed_history?}
-
-    History -->|"No (first frame)"| Init["store (pos_3d, pos_2d, t)\nin speed_history\nreturn None — no speed yet"]
-    History -->|Yes| PixDist["pixel_distance = ||pos2d_curr - pos2d_prev||₂"]
-
-    PixDist --> Dead{"pixel_distance\n< 2 px deadzone?"}
-    Dead -->|Yes| Zero["instant_speed = 0.0\nsuppresses jitter speed"]
-    Dead -->|No| Calc["Δdist_3d = ||pos3d_curr - pos3d_prev||₂  (meters)\nΔt = t_curr - t_prev  (seconds)\nspeed_mps = Δdist_3d / Δt\nspeed_kph = speed_mps × 3.6"]
-
-    Zero --> Update["update speed_history[tracker_id]"]
-    Calc --> Update
-    Update --> Buffer["append instant_speed to\nspeed_buffer[tracker_id]\ndeque maxlen=5"]
-    Buffer --> Mean["smoothed_speed = mean(speed_buffer)"]
-    Mean --> Return(["return smoothed_speed_kph"])
-    Init --> Return2(["return None"])
-```
-
-### Why the Pixel Deadzone?
-
-Without it, tiny frame-to-frame jitter in the bounding box center (even 1–2 pixels) gets reprojected into 3D and produces a non-zero speed reading for completely stationary objects. The 2-pixel deadzone treats sub-threshold pixel movement as zero speed before doing any 3D math.
-
-### Speed Smoothing
-
-A rolling mean over the last 5 instant speed readings damps the large spikes that occur when detection jitters temporarily shift the center point by more than the deadzone.
+Speed is the straight-line distance between the current position and the one half a second earlier, divided by the real time between them (`SPEED_WINDOW_SECONDS = 0.5`).
 
 ```
-speed_buffer[id] = deque(maxlen=5)
-smoothed_speed = mean(speed_buffer[id])
+speed_kph = ||pos_now - pos_before|| / (t_now - t_before) x 3.6
 ```
+
+| Case | Result |
+|---|---|
+| Less than 0.2 s of history | no speed yet (`None`) |
+| The same detection drawn again (`process_every_n_frames` > 1) | nothing new is measured |
+| Movement below 3% of the object's distance (`MOVEMENT_DEADZONE`) | 0 km/h |
+| Otherwise | the formula above |
+
+**Why not pixels?** An earlier version compared two consecutive frames and set the speed to zero below 2 pixels of movement. A car driving straight towards the camera hardly moves in the image, so it was reported as parked.
+
+**Why a window?** At 24 fps, a distance error of 20 cm between two frames would look like 17 km/h. Over half a second it adds less than 1.5 km/h.
+
+### Speed smoothing
+
+The displayed value is the mean of the last 5 measurements (`speed_buffer`, `deque(maxlen=5)`).
 
 ---
 
@@ -184,7 +173,7 @@ smoothed_speed = mean(speed_buffer[id])
 `guidance.py` holds two module-level dictionaries:
 
 ```python
-speed_history = {}   # tracker_id → (pos_3d, pos_2d, timestamp)
+speed_history = {}   # tracker_id → deque of (pos_3d, timestamp) over the last half second
 speed_buffer  = {}   # tracker_id → deque(maxlen=5) of speed readings
 ```
 

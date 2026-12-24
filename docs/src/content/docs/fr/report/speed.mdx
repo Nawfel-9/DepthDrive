@@ -1,0 +1,30 @@
+---
+title: Vitesse
+description: Des positions en mètres, comparées sur une demi-seconde.
+---
+import Speed from '../../../../components/figures/Speed.astro';
+import Eq from '../../../../components/Eq.astro';
+
+## Des pixels aux positions
+
+Connaissant la distance <Eq inline tex="Z" /> d'un objet, le modèle de caméra transforme le centre de son cadre <Eq inline tex="(u, v)" /> en une position en mètres :
+
+<Eq tex={String.raw`X = \frac{(u - c_x)\,Z}{f} \qquad Y = \frac{(v - c_y)\,Z}{f}`} />
+
+où <Eq inline tex="(c_x, c_y)" /> est le centre de l'image. La vitesse est la distance entre deux positions divisée par le temps qui les sépare.
+
+Le temps vient de la vidéo, pas de l'horloge. Si l'ordinateur met une minute à traiter dix secondes de vidéo, les vitesses restent justes.
+
+## Pourquoi une demi-seconde ?
+
+Les distances varient un peu d'une image à l'autre. À 24 images par seconde, une variation de 20 cm ressemblerait à 17 km/h. Sur une demi-seconde, la même variation ajoute moins de 1,5 km/h. Le programme compare donc la position actuelle à celle d'une demi-seconde plus tôt.
+
+Un déplacement inférieur à 3 % de la distance de l'objet est considéré comme du bruit, et la vitesse est nulle. La valeur finale est la moyenne des cinq dernières.
+
+<Speed>Pourquoi les pixels trompent (a), et des voitures simulées roulant vers la caméra (b).</Speed>
+
+Une version antérieure mesurait le déplacement en pixels entre deux images consécutives et annulait la vitesse sous 2 pixels. **Une voiture roulant droit vers la caméra semblait alors garée**, car elle bouge à peine dans l'image : des voitures simulées à 15 et 30 km/h étaient affichées à 0 et 0,5 km/h. Mesurer en mètres a résolu le problème.
+
+## Une vitesse relative à la caméra
+
+Le résultat est la vitesse par rapport à la caméra. Avec une caméra fixe, c'est la vitesse sur la route. Dans une voiture en mouvement, c'est la différence entre les deux véhicules.

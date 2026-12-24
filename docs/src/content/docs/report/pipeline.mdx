@@ -1,0 +1,42 @@
+---
+title: From image to distance
+description: Detection, relative depth and the person used as a ruler.
+---
+import Ruler from '../../../components/figures/Ruler.astro';
+import Eq from '../../../components/Eq.astro';
+
+## Finding and following objects
+
+**YOLO11n-seg** finds people and cars and draws the exact outline of each one, called a mask. A tracker, ByteTrack, gives each object a number and keeps it from frame to frame. Without that number, speed could not be calculated.
+
+## Estimating depth
+
+A second network, **Depth Anything V2 Small** or **MiDaS Small**, gives every pixel a depth value. These networks learned from many images that parallel lines converge, that distant things are small and that near objects hide far ones.
+
+Their answer has no unit. A higher value means closer, but the network cannot tell a small nearby scene from a large distant one. For an object with depth value <Eq inline tex="d" />, the distance is
+
+<Eq tex={String.raw`Z = \frac{S}{d}`} />
+
+where the scale <Eq inline tex="S" /> is unknown. Finding it is the central problem of the project.
+
+The depth value of an object is the **median** over its mask, so that a few wrong pixels at the border do not matter. The network's output is multiplied by one constant, fixed on the first frame. Adjusting it on every frame would change the meaning of <Eq inline tex="d" /> each time the scene changes.
+
+## A person as a ruler
+
+<Ruler>The person, the lens and the image form two triangles of the same shape.</Ruler>
+
+People are a convenient reference because most adults have a similar height, taken here as 1.75 m. With the focal length <Eq inline tex="f" /> of the camera and the height <Eq inline tex="h" /> of the person in pixels, geometry gives their distance. Comparing it with their depth value gives the scale:
+
+<Eq tex={String.raw`S = \frac{f \cdot 1.75 \cdot d_{\text{person}}}{h}`} />
+
+The same scale is then valid for **every object in the picture**, including cars for which no size is known.
+
+## Keeping the scale stable
+
+One measurement is unreliable: a person may be crouching or partly hidden. Three rules protect the scale.
+
+- Each new measurement counts for 10%, and the previous scale for 90%.
+- Values outside the range from 50 to 5,000 are ignored.
+- When nobody is visible, the last scale is kept.
+
+Before the first person appears, the program uses a default value that knows nothing about the scene.
