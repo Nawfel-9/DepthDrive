@@ -92,3 +92,4 @@ h1#_top { font-size: 2.6rem; line-height: 1.1; }
 .fig img.shot { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--rule); }
 .fig .good { stroke: var(--grid); } .fig .bad { stroke: var(--sun); }
 .fig .code { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+.fig .halo { paint-order: stroke; stroke: var(--paper); stroke-width: 5px; stroke-linejoin: round; }
