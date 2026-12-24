@@ -10,12 +10,12 @@ description: Where each step lives, and what can be changed.
 | Main loop | `DrivingAssistant.run` | `src/application.py` |
 | Detection and tracking | `ObjectDetector` | `src/assistant/detection.py` |
 | Relative depth | `DepthEstimator` | `src/assistant/depth.py` |
-| Scale from a person | `calculate_scale_from_person` | `src/assistant/guidance.py` |
-| Smoothing the scale | `update_scale_factor` | `src/assistant/guidance.py` |
-| Speed | `get_smoothed_speed` | `src/assistant/guidance.py` |
+| Scale from a person | `Guidance.scale_from_person` | `src/assistant/guidance.py` |
+| Distances and scale of a frame | `Guidance.update` | `src/assistant/guidance.py` |
+| Speed | `measure_speed` | `src/assistant/guidance.py` |
 | Focal length and image size | `CameraIntrinsics` | `src/assistant/intrinsics.py` |
-| Pixel to meters | `reproject_to_3d` | `src/utils/helpers.py` |
-| Drawing | `draw_object_details` | `src/assistant/visualizer.py` |
+| Pixel to meters | `CameraIntrinsics.to_3d` | `src/assistant/intrinsics.py` |
+| Drawing | `draw_objects` | `src/assistant/visualizer.py` |
 
 ## Settings
 
@@ -24,17 +24,18 @@ All settings are in `configs/main_config.yaml`.
 | Setting | Default | Meaning |
 |---|---|---|
 | `camera.source` | a video file | path of a video, or the number of a webcam |
+| `calibration` | estimates | focal length and center of your camera |
 | `detection_model.confidence_threshold` | 0.5 | lower values find more objects, with more mistakes |
 | `detection_model.target_classes` | 0, 2 | people and cars, in COCO numbering |
-| `detection_model.process_every_n_frames` | 1 | 2 or more reduces the work and delays the boxes |
-| `depth_model.engine_path` | Depth Anything V2 | the file name selects the model |
-| `guidance.scaling_factors` | 3,000 and 2,000 | scale used until a person appears |
+| `detection_model.process_every_n_frames` | 1 | 2 or more runs the networks less often and delays the boxes |
+| `depth_model.engine_path` | Depth Anything V2 | the depth model, Depth Anything V2 or MiDaS |
+| `depth_model.initial_scale` | 3,000 | scale used until a person appears; about 2,000 for MiDaS |
 | `performance.target_fps` | 24 | speed limit of the display; 0 removes it |
 
 ## Tests
 
 ```bash
-python -m pytest tests                # geometry, calibration and speed
+python -m pytest tests                # geometry, speed and the whole program
 python docs/evaluation/evaluate.py    # the simulation used on this site
 ```
 

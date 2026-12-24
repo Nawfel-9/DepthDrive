@@ -60,6 +60,6 @@ TensorRT 10 et les versions suivantes ont supprimé des fonctions utilisées par
 
 ## Étalonner votre caméra
 
-La distance focale de `src/assistant/intrinsics.py` est une estimation de 975 pixels pour une image de 1 280 pixels de large. Pour votre caméra, photographiez un damier imprimé sous 20 à 30 angles et utilisez `calibrateCamera` d'OpenCV. Le script complet est dans [les notes d'étalonnage](https://github.com/Nawfel-9/DepthDrive/blob/main/docs/camera-and-calibration.md) (en anglais).
+La distance focale de la section `calibration` de `configs/main_config.yaml` est une estimation de 975 pixels pour une image de 1 280 pixels de large. Pour votre caméra, photographiez un damier imprimé sous 20 à 30 angles et utilisez `calibrateCamera` d'OpenCV. Le script complet est dans [les notes d'étalonnage](https://github.com/Nawfel-9/DepthDrive/blob/main/docs/camera-and-calibration.md) (en anglais).
 
 C'est la façon la plus simple d'améliorer la précision, car une erreur de 10 % sur la focale est une erreur de 10 % sur chaque distance.

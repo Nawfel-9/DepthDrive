@@ -1,188 +1,73 @@
-# Guidance Algorithm
+# Distance and speed
 
 > [← README](../README.md)
 
-This document explains the mathematics behind [`src/assistant/guidance.py`](../src/assistant/guidance.py) — the most complex part of the codebase. It covers how DepthDrive converts a depth model's relative output into real-world meters and km/h.
+How [`src/assistant/guidance.py`](../src/assistant/guidance.py) turns relative depth into meters and km/h.
 
----
+## Relative depth
 
-## Why Monocular Depth Is Relative
-
-Monocular depth models like Depth Anything V2 and MiDaS are trained on large datasets and produce **relative inverse depth maps**. This means:
-
-- A high output value means the pixel is **close** (large inverse depth → small distance).
-- A low output value means the pixel is **far away**.
-- The absolute scale is **unknown** — the model has no way to know if a high value means 1 m or 100 m.
-
-After the depth model runs, `depth.py` multiplies its output by one constant factor, set on the first frame so that its peak is 255. Call this scaled value `d` for any given pixel. Then:
-
-```
-metric_distance_meters = S / d
-```
-
-where `S` is a **scale factor** that must be determined dynamically. DepthDrive estimates `S` at runtime by using a detected person as a ruler.
-
----
-
-## The Dynamic Scale Factor
-
-### Core Idea
-
-The pinhole camera model relates a 3D point at height `H` (meters) and distance `Z` (meters) to its projected pixel height `h_px` (pixels) via the focal length `fy`:
-
-```
-h_px = fy × H / Z
-```
-
-Rearranging for `Z`:
-
-```
-Z = fy × H / h_px
-```
-
-We know `H = 1.75 m` (assumed person height), `fy` (from camera calibration), and `h_px` (measured from the segmentation mask). But `Z` is exactly what we're trying to find — and we only have `d` (relative depth), not `Z`. So we relate them through `S`:
+Depth Anything V2 and MiDaS give each pixel a value without a unit: a higher value means closer. For a depth value `d`, the distance is
 
 ```
 Z = S / d
 ```
 
-Substituting and solving for `S`:
+where the scale `S` is unknown. It is found while the program runs, with people as the ruler.
+
+## Finding the scale
+
+With the focal length `fy`, a person of height `H` at distance `Z` is `h` pixels tall:
 
 ```
-S = (H_real × fy × d) / h_px
+h = fy × H / Z
 ```
 
-This is implemented in [`calculate_scale_from_person`](../src/assistant/guidance.py):
+Replacing `Z` by `S / d` gives the scale:
 
-```python
-scale_factor = (ASSUMED_PERSON_HEIGHT_METERS * intrinsics.fy * person_depth) / pixel_height
+```
+S = H × fy × d / h
 ```
 
-where `person_depth` is the EMA-smoothed normalized depth value under the person's mask, and `pixel_height` is the vertical extent of that mask in pixels.
+`Guidance.scale_from_person` applies this formula with `H = 1.75 m`. `d` is the median depth over the person's mask, and `h` is the height of the mask.
 
-### Scale Calibration Flow
+| Protection | Value | Reason |
+|---|---|---|
+| Average of the person's depth (`DEPTH_SMOOTHING`) | 20% new, 80% old | the depth value flickers from frame to frame |
+| Average of the scale (`SCALE_SMOOTHING`) | 10% new, 90% old | the scale of a scene changes slowly, one measurement is noisy |
+| Accepted range (`MIN_SCALE`, `MAX_SCALE`) | 50 to 5,000 | a half-hidden person gives an absurd scale |
 
-```mermaid
-flowchart TD
-    Call(["update_scale_factor called\nevery frame where both\ndetection + depth available"]) --> MasksCheck{detection_results.masks\nnot None?}
-    MasksCheck -->|No| Return1(["return current_factor unchanged"])
-    MasksCheck -->|Yes| Loop["for each tracked object"]
+Only the first person with an accepted scale is used in each frame. When nobody is visible, the last scale is kept. Before the first person, it is `depth_model.initial_scale`.
 
-    Loop --> MaskDepth["get_depth_from_mask\n→ median d under mask pixels"]
-    MaskDepth --> EMA1["EMA smooth d\nα=0.2\nsmoothd = 0.2×d + 0.8×last_smoothd"]
-    EMA1 --> Store["store in smoothed_depth_history\ndict keyed by tracker_id"]
-    Store --> Loop
+## Distance
 
-    Loop -->|"all objects processed"| FindPerson["calculate_scale_from_person\nscans for first box with cls==0 (person)\nthat has a valid smoothed depth"]
+The distance of an object is `S / d`, where `d` is the median depth over its mask. The median ignores the few wrong pixels at the border. The displayed value is the mean of the last 10 distances.
 
-    FindPerson --> Found{person found?}
-    Found -->|No| Return2(["return current_factor unchanged\nlast known good S persists"])
-    Found -->|Yes| PixHeight["pixel_height = max_y - min_y\nof person mask pixels"]
-    PixHeight --> Formula["S_raw = (1.75 × fy × d_smooth) / pixel_height"]
-    Formula --> Sanity{"50 < S_raw < 5000?\n(sanity check)"}
-    Sanity -->|No — unreliable| Return2
-    Sanity -->|Yes| EMA2["EMA smooth scale\nα=0.1 (conservative)\nS = 0.1×S_raw + 0.9×current_factor"]
-    EMA2 --> Return3(["return updated S"])
-```
+An object whose mask is empty or whose depth is zero is skipped for that frame.
 
-### Why Two EMA Passes?
+## Speed
 
-| Stage | Alpha | Smoothes | Rationale |
-|---|---|---|---|
-| Depth EMA (`smoothed_depth_history`) | 0.2 | Per-object normalized depth `d` | Removes frame-to-frame depth flickering before `d` enters the scale formula |
-| Scale EMA (`update_scale_factor`) | 0.1 | The computed `S` value | `S` is derived from a noisy measurement (pixel height of person), so very strong smoothing is applied. The scale should change slowly. |
-
-The lower the alpha, the less reactive and the more smoothed the output.
-
-### Sanity Check Range `50 < S < 5000`
-
-This guards against degenerate measurements — e.g., when a person is partially occluded (very short `pixel_height`) or their depth reads near zero. Values outside this range are silently discarded and the existing `S` is kept.
-
----
-
-## Distance Conversion
-
-Once `S` is known, converting any object's depth value to meters is trivial:
-
-```python
-def convert_to_meters(relative_depth, scaling_factor):
-    if relative_depth <= 0:
-        return float('inf')
-    return scaling_factor / relative_depth
-```
-
-`relative_depth` is the **median** depth under the object's segmentation mask (from `get_depth_from_mask`). Using the median instead of the mean makes this robust to partial occlusions and mask boundary pixels that might bleed into the background.
-
-### Distance Smoothing (display only)
-
-The raw converted distance jumps between frames due to detection jitter and depth model noise. `visualizer.py` maintains a **rolling mean buffer** over the last 10 frames per object:
-
-```python
-distance_deque = distance_buffer.setdefault(tracker_id, deque(maxlen=10))
-distance_deque.append(raw_distance)
-smoothed_distance = np.mean(distance_deque)
-```
-
-This smoothed value is what appears on screen. Note: it is **not** fed back into the scale calibration — that uses the EMA-smoothed raw depth (`smoothed_depth_history`), not this display-smoothed distance.
-
----
-
-## Speed Estimation
-
-Speed is computed from the **change in 3D position** of an object's bounding-box center over half a second.
-
-### 3D Reprojection
-
-First, the 2D center pixel `(u, v)` is reprojected into 3D using the pinhole camera model ([`helpers.py:reproject_to_3d`](../src/utils/helpers.py)):
+`CameraIntrinsics.to_3d` converts the center of the box and the distance into a position in meters:
 
 ```
 X = (u - cx) × Z / fx
 Y = (v - cy) × Z / fy
-Z = smoothed_distance   (meters)
 ```
 
-This gives a 3D point `(X, Y, Z)` in camera coordinates (meters), where Z is depth, X is horizontal offset, Y is vertical offset.
-
-### Speed over a window
-
-Speed is the straight-line distance between the current position and the one half a second earlier, divided by the real time between them (`SPEED_WINDOW_SECONDS = 0.5`).
-
-```
-speed_kph = ||pos_now - pos_before|| / (t_now - t_before) x 3.6
-```
+The speed is the length of the movement over the last half second, divided by the time between the two positions.
 
 | Case | Result |
 |---|---|
-| Less than 0.2 s of history | no speed yet (`None`) |
-| The same detection drawn again (`process_every_n_frames` > 1) | nothing new is measured |
-| Movement below 3% of the object's distance (`MOVEMENT_DEADZONE`) | 0 km/h |
-| Otherwise | the formula above |
+| Less than 0.2 s of history | no speed yet |
+| Movement below 3% of the distance (`MOVEMENT_DEADZONE`) | 0 km/h |
+| Otherwise | distance moved / time × 3.6 |
 
-**Why not pixels?** An earlier version compared two consecutive frames and set the speed to zero below 2 pixels of movement. A car driving straight towards the camera hardly moves in the image, so it was reported as parked.
+The displayed value is the mean of the last 5 measurements.
 
-**Why a window?** At 24 fps, a distance error of 20 cm between two frames would look like 17 km/h. Over half a second it adds less than 1.5 km/h.
+**Why meters and not pixels?** A car driving straight towards the camera hardly moves in the image. A limit in pixels would report it as parked.
 
-### Speed smoothing
+**Why half a second?** At 24 fps, an error of 20 cm between two frames would look like 17 km/h. Over half a second it adds less than 1.5 km/h.
 
-The displayed value is the mean of the last 5 measurements (`speed_buffer`, `deque(maxlen=5)`).
+## See also
 
----
-
-## State Management
-
-`guidance.py` holds two module-level dictionaries:
-
-```python
-speed_history = {}   # tracker_id → deque of (pos_3d, timestamp) over the last half second
-speed_buffer  = {}   # tracker_id → deque(maxlen=5) of speed readings
-```
-
-Unlike `smoothed_depth_history`, `distance_buffer`, and `track_history` (which are owned by `DrivingAssistant` and passed in as arguments), these two live at module scope. The practical consequence: **if you import `guidance.py` from two places in the same process, they share state**. In the current single-pipeline design this is harmless, but it is a design smell. A future refactor should encapsulate them inside a class (e.g., `GuidanceState`) and pass that class instance through in the same way `intrinsics` is passed.
-
----
-
-## See Also
-
-- [Camera & Calibration](camera-and-calibration.md) — the pinhole model, `fx`/`fy`/`cx`/`cy`, and how to calibrate your camera
-- [Frame Pipeline](frame-pipeline.md) — where `update_scale_factor` and the per-object loop are called in the frame lifecycle
-- [Models & Inference](models-and-inference.md) — how the depth map and detection results fed into this module are produced
+- [Architecture](architecture.md)
+- [Camera calibration](camera-and-calibration.md)

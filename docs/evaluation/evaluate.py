@@ -8,8 +8,6 @@ those distances. The results show the errors of the method itself, not those of 
 detection and depth models. Writes docs/src/data/results.json.
 """
 
-import contextlib
-import io
 import json
 import sys
 from pathlib import Path
@@ -17,26 +15,26 @@ from types import SimpleNamespace
 
 import numpy as np
 import torch
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from src.assistant import guidance
+from src.assistant.guidance import Guidance
 from src.assistant.intrinsics import CameraIntrinsics
-from src.utils.helpers import reproject_to_3d
 
 W, H = 640, 360
 K = 900.0  # Unknown to the program: depth value = K / distance
 FPS = 24
-CONFIG = {"camera": {"width": W, "height": H}}
+CALIBRATION = yaml.safe_load((ROOT / "configs" / "main_config.yaml").read_text(encoding="utf-8"))["calibration"]
 
 
 class Scene:
     """Objects as (class, height in m, width in m, distance in m, sideways offset in m)."""
 
     def __init__(self, true_focal=1.0, offset=0.0, noise=0.0, seed=0):
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.camera = CameraIntrinsics(CONFIG)
+        self.camera = CameraIntrinsics(CALIBRATION)
+        self.camera.set_frame_size(W, H)
         self.f = self.camera.fy * true_focal
         self.offset, self.noise = offset, noise
         self.rng = np.random.default_rng(seed)
@@ -60,13 +58,11 @@ class Scene:
 
 
 def distance(scene, objects, frames=80, start=3000.0, index=1):
-    """Estimated distance of one object after each frame."""
-    scale, history, out = start, {}, []
-    for _ in range(frames):
-        found, depth = scene.frame(objects)
-        scale = guidance.update_scale_factor(scale, found, depth, history, scene.camera)
-        value = guidance.get_depth_from_mask(found.masks.data[index].numpy(), depth)
-        out.append(guidance.convert_to_meters(value, scale))
+    """Estimated distance of one object after each frame, before smoothing."""
+    guidance, out = Guidance(scene.camera, start), []
+    for i in range(frames):
+        found = guidance.update(*scene.frame(objects), i / FPS)
+        out.append(found[index].distances[-1])
     return out
 
 
@@ -80,20 +76,12 @@ def car(z=20.0, x=1.5):
 
 def speed(kmh, noise, seed=0, start=30.0):
     """A car driving towards the camera while a person keeps the scale calibrated."""
-    guidance.speed_history.clear(), guidance.speed_buffer.clear()
     scene = Scene(noise=noise, seed=seed)
-    scale, history, buffer, out = K, {}, [], []
+    guidance, out = Guidance(scene.camera, K), []
     for i in range(FPS * 2):
         z = start - kmh / 3.6 * i / FPS
-        found, depth = scene.frame([person(), car(z)])
-        scale = guidance.update_scale_factor(scale, found, depth, history, scene.camera)
-        value = guidance.get_depth_from_mask(found.masks.data[1].numpy(), depth)
-        buffer = (buffer + [guidance.convert_to_meters(value, scale)])[-10:]  # as in visualizer.py
-        left, top, right, low = found.boxes[1].xyxy[0]
-        centre = ((left + right) // 2, (top + low) // 2)
-        position = reproject_to_3d(*centre, float(np.mean(buffer)), scene.camera)
-        out.append(guidance.get_smoothed_speed(2, position, i / FPS))
-    return [None if v is None else round(float(v), 1) for v in out]
+        out.append(guidance.update(*scene.frame([person(), car(z)]), i / FPS)[1].speed)
+    return [None if v is None else round(v, 1) for v in out]
 
 
 def main():

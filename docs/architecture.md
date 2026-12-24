@@ -1,122 +1,52 @@
-# System Architecture
+# Architecture
 
 > [← README](../README.md)
 
-## Overview
-
-DepthDrive fuses two parallel AI streams — **object detection/tracking** and **monocular depth estimation** — into a single frame-by-frame pipeline that produces metric distances (meters) and speeds (km/h) for each detected road object.
-
-The entire system is wired together in [`src/application.py`](../src/application.py) by the `DrivingAssistant` class, which owns all components and drives the main loop.
-
----
-
-## Component Map
-
-```mermaid
-graph TD
-    Config["configs/main_config.yaml"]
-
-    subgraph Startup ["Startup (once)"]
-        Config -->|camera / models / guidance / performance| App
-        App["DrivingAssistant\n(application.py)"]
-        App -->|camera config| Cam["Camera\n(camera.py)"]
-        App -->|detection config| Det["ObjectDetector\n(detection.py)"]
-        App -->|depth config| Dep["DepthEstimator\n(depth.py)"]
-        App -->|full config| Intr["CameraIntrinsics\n(intrinsics.py)"]
-        Dep -->|engine_path| TRT["TrtModel\n(trt_model.py)"]
-        Det -->|weights_path| YOLO["YOLO11n-seg\n.engine"]
-        TRT -->|loads| DepEngine["Depth .engine\n(TensorRT)"]
-    end
-
-    subgraph PerFrame ["Per Frame (run loop)"]
-        Cam -->|BGR frame| App
-        App -->|frame| Det
-        App -->|frame| Dep
-        Det -->|boxes / masks / track IDs| Guid["guidance.py\nupdate_scale_factor"]
-        Dep -->|depth map| Guid
-        Intr -->|fx fy cx cy| Guid
-        Guid -->|scale_factor S| Vis["visualizer.py\ndraw_object_details"]
-        Det -->|boxes / masks| Vis
-        Dep -->|depth map| Vis
-        Intr -->|fx fy cx cy| Vis
-        Vis -->|annotated frame| Debug["draw_debug_text\nFPS + scale HUD"]
-        Debug -->|display frame| Win["cv2.imshow"]
-    end
-
-    subgraph Logging ["Logging (every frame)"]
-        App -->|frame_count, fps, depth_ms| BL["BenchmarkLogger\n(benchmark_logger.py)"]
-        BL -->|CSV rows| Logs[("logs/")]
-    end
-```
-
----
-
-## Runtime Data Flow
-
-This diagram shows what data moves between components **for a single frame**.
+Each frame goes through two networks, one that finds the objects and one that estimates depth. `Guidance` combines their results into distances and speeds, and the visualizer draws them.
 
 ```mermaid
 flowchart LR
-    Camera -->|"BGR ndarray\n(H×W×3)"| Detector
-    Camera -->|"BGR ndarray\n(H×W×3)"| DepthEst
-
-    Detector["ObjectDetector\nYOLO11n-seg"]
-    DepthEst["DepthEstimator\nDepth Anything / MiDaS"]
-
-    Detector -->|"Results:\nboxes, masks.data,\ntrack IDs, cls"| Guidance
-    DepthEst -->|"depth_map\nfloat32 [0-255]\nsame size as frame"| Guidance
-
-    Guidance["guidance.py\nscale calibration\ndistance • speed"]
-    Guidance -->|"scale_factor S\n(float)"| Visualizer
-
-    Intrinsics["CameraIntrinsics\nfx, fy, cx, cy"] -->|scaled params| Guidance
-    Intrinsics -->|scaled params| Visualizer
-
-    Visualizer["visualizer.py"]
-    Visualizer -->|"annotated frame\n+ text overlays"| Display["cv2.imshow"]
+    Camera -->|frame| Detector["ObjectDetector<br/>YOLO11n-seg"]
+    Camera -->|frame| Depth["DepthEstimator<br/>Depth Anything or MiDaS"]
+    Camera -->|capture time| Guidance
+    Detector -->|masks, boxes, track IDs| Guidance
+    Depth -->|depth map| Guidance
+    Intrinsics["CameraIntrinsics"] -->|focal length| Guidance
+    Guidance -->|tracked objects| Visualizer
+    Visualizer --> Screen
 ```
 
----
+## Files
 
-## Where State Lives
-
-The application maintains several dictionaries that accumulate state between frames:
-
-| Variable | Owned by | Purpose |
-|---|---|---|
-| `smoothed_depth_history` | `DrivingAssistant` → passed to `guidance.py` | Per-object EMA-smoothed depth value (used for scale calibration) |
-| `distance_buffer` | `DrivingAssistant` → passed to `visualizer.py` | Per-object rolling buffer of recent metric distances (used for display smoothing) |
-| `track_history` | `DrivingAssistant` → passed to `visualizer.py` | Per-object deque of 2D center points (used to draw the trail polyline) |
-| `speed_history` | Module-level in `guidance.py` | Per-object 3D positions + timestamps of the last half second (used to compute speed) |
-| `speed_buffer` | Module-level in `guidance.py` | Per-object rolling buffer of recent speed readings (used for speed smoothing) |
-| `scale_factor` | `DrivingAssistant._initialize_state` | The current calibrated scale constant S (updated every frame a person is visible) |
-
-> **Note:** `speed_history` and `speed_buffer` live at module level inside `guidance.py` rather than being threaded through as arguments. This is a known inconsistency — see [guidance-algorithm.md](guidance-algorithm.md#state-management).
-
----
-
-## Module Summary
-
-| File | Responsibility |
+| File | Role |
 |---|---|
-| [`src/main.py`](../src/main.py) | Entry point — loads config, creates `DrivingAssistant`, calls `run()` |
-| [`src/application.py`](../src/application.py) | Main loop, component wiring, frame dispatch |
-| [`src/assistant/camera.py`](../src/assistant/camera.py) | `cv2.VideoCapture` with V4L2 / fallback backend selection |
-| [`src/assistant/detection.py`](../src/assistant/detection.py) | YOLO11n-seg wrapper — runs tracking, returns `Results` object |
-| [`src/assistant/depth.py`](../src/assistant/depth.py) | DepthEstimator — selects preprocessing, calls TrtModel, normalizes output |
-| [`src/assistant/trt_model.py`](../src/assistant/trt_model.py) | Generic TensorRT engine wrapper — memory allocation + async inference |
-| [`src/assistant/guidance.py`](../src/assistant/guidance.py) | Dynamic scale calibration, depth smoothing, distance/speed calculation |
-| [`src/assistant/intrinsics.py`](../src/assistant/intrinsics.py) | Camera intrinsics with resolution-aware scaling |
-| [`src/assistant/visualizer.py`](../src/assistant/visualizer.py) | Per-object annotation (trail, label), debug HUD |
-| [`src/utils/helpers.py`](../src/utils/helpers.py) | `resize_with_aspect_ratio`, `reproject_to_3d` |
-| [`src/utils/config_loader.py`](../src/utils/config_loader.py) | YAML → dict loader |
-| [`src/utils/benchmark_logger.py`](../src/utils/benchmark_logger.py) | CSV logging — per-run detailed log + cumulative summary |
+| [`src/main.py`](../src/main.py) | loads the settings and starts the program |
+| [`src/application.py`](../src/application.py) | main loop: read, process, draw, log |
+| [`src/assistant/camera.py`](../src/assistant/camera.py) | webcam, stream or video file, with the capture time of each frame |
+| [`src/assistant/detection.py`](../src/assistant/detection.py) | YOLO detection and tracking |
+| [`src/assistant/depth.py`](../src/assistant/depth.py) | image preparation, depth network, rescaling |
+| [`src/assistant/trt_model.py`](../src/assistant/trt_model.py) | runs a TensorRT engine |
+| [`src/assistant/guidance.py`](../src/assistant/guidance.py) | scale, distance and speed |
+| [`src/assistant/intrinsics.py`](../src/assistant/intrinsics.py) | focal length for the current image size, pixel to meters |
+| [`src/assistant/visualizer.py`](../src/assistant/visualizer.py) | drawing |
+| [`src/utils/helpers.py`](../src/utils/helpers.py) | image resizing, mask to frame |
+| [`src/utils/benchmark_logger.py`](../src/utils/benchmark_logger.py) | speed of each frame and summary of each run, in `logs/` |
 
----
+## One frame
 
-## See Also
+1. `Camera.get_frame()` returns the frame and records when it was captured. For a video file, this is the position in the video.
+2. Every `process_every_n_frames` frames, `process()` runs both networks and `Guidance.update()`.
+3. `draw()` shows the latest measurements on the current frame, processed or not.
+4. The frame rate and the time of the depth network are written to `logs/`.
 
-- [Frame Pipeline](frame-pipeline.md) — detailed per-frame flowcharts
-- [Guidance Algorithm](guidance-algorithm.md) — scale calibration, distance, and speed math
-- [Models & Inference](models-and-inference.md) — TrtModel, DepthEstimator, ObjectDetector internals
-- [Camera & Calibration](camera-and-calibration.md) — pinhole model and intrinsics scaling
+With `process_every_n_frames: 2`, both networks skip every other frame. The picture stays live, and the outlines are at most one frame late.
+
+## State
+
+`Guidance` holds everything that lasts between frames: the scale, and one `TrackedObject` for each object in view, with its recent distances, positions and speeds. An object that has not been seen for 5 seconds is removed, so memory use stays constant.
+
+## See also
+
+- [Distance and speed](guidance-algorithm.md)
+- [Models](models-and-inference.md)
+- [Camera calibration](camera-and-calibration.md)

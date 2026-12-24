@@ -5,27 +5,29 @@ camera:
   fps: 24
   buffer_size: 1
 
+calibration:
+  # Focal length (fx, fy) and image center (cx, cy) in pixels, for images of this size.
+  # These are estimates. Replace them with your camera's values: every distance depends on them.
+  width: 1280
+  height: 720
+  fx: 975.0
+  fy: 975.0
+  cx: 640.0
+  cy: 360.0
+
 detection_model:
   enabled: true
   weights_path: "models/yolo11n-seg.engine"
   confidence_threshold: 0.5
   target_classes: [0, 2]  # COCO class IDs: 0 = person, 2 = car
-  # Run detection every N frames. Increase to reduce CPU/GPU load.
-  # 1 = run every frame (default, highest accuracy).
+  # Run the two networks every N frames. 1 = every frame, the most accurate.
   process_every_n_frames: 1
 
 depth_model:
   enabled: true
-  # --- CHOOSE YOUR MODEL ---
-  engine_path: "models/depth_anything_v2_small.engine"
-  # engine_path: "models/midas_small.engine"
-
-guidance:
-  # Model-specific scaling factors. Tune these values until the
-  # distance estimate feels correct for your scene and camera.
-  scaling_factors:
-    depth_anything: 3000.0
-    midas: 2000.0
+  engine_path: "models/depth_anything_v2_small.engine"  # or "models/midas_small.engine"
+  # Scale used until a person is seen: about 3000 for Depth Anything, 2000 for MiDaS.
+  initial_scale: 3000.0
 
 performance:
   display_width: 960

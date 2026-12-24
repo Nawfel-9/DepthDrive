@@ -1,32 +1,16 @@
-# In: src/assistant/detection.py
-
 from ultralytics import YOLO
 
+
 class ObjectDetector:
+    """Finds objects with YOLO and gives each one a number that lasts between frames."""
+
     def __init__(self, config):
-        model_path = config['weights_path']
-        self.model = YOLO(model_path)
-        self.conf = config.get('confidence_threshold', 0.25)
-        print(f"Object detection model loaded from: {model_path}")
-        print(f"Confidence threshold: {self.conf}")
+        self.model = YOLO(config["weights_path"], task="segment")
+        self.confidence = config["confidence_threshold"]
+        self.classes = config["target_classes"]
 
-    def track_objects(self, frame, target_classes=None):
-        """
-        Performs object tracking on a single frame.
-
-        Args:
-            frame: The image frame to perform tracking on.
-            target_classes (list, optional): A list of COCO class IDs to track.
-
-        Returns:
-            The results from the YOLO model's track method.
-        """
-        # 'persist=True' tells the tracker to maintain object IDs between frames.
-        results = self.model.track(
-            frame,
-            classes=target_classes,
-            conf=self.conf,
-            persist=True,
-            verbose=False,
-        )
-        return results[0]
+    def track(self, frame):
+        # persist=True keeps the tracker's memory from one call to the next.
+        return self.model.track(
+            frame, classes=self.classes, conf=self.confidence, persist=True, verbose=False
+        )[0]

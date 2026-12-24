@@ -46,7 +46,7 @@ flowchart LR
     UV -->|"X = (u−cx)·Z/fx\nY = (v−cy)·Z/fy\nZ = depth"| P
 ```
 
-In DepthDrive, reprojection is done by [`reproject_to_3d`](../src/utils/helpers.py) (called from [`visualizer.py`](../src/assistant/visualizer.py)) and the result feeds into the speed estimator.
+In DepthDrive, `CameraIntrinsics.to_3d` does this conversion, and the result is used to measure speed.
 
 The focal length `fy` also appears directly in the **scale calibration formula** inside [`guidance.py`](../src/assistant/guidance.py):
 
@@ -66,13 +66,7 @@ Camera intrinsics are measured at a specific resolution — e.g., `1280×720`. I
 
 `CameraIntrinsics` handles this automatically. `set_frame_size()` is called with the size of each frame, so the values always match the pixels being processed:
 
-```mermaid
-flowchart TD
-    Config["actual frame width\ne.g. 640"] --> Scale["scale = processing_width / calibration_width\n= 640 / 1280 = 0.5"]
-    Base["Base intrinsics (at calibration res)\nfx=975.0, fy=975.0\ncx=640.0, cy=360.0"] --> Scale
-    Scale --> Scaled["Scaled intrinsics (at processing res)\nfx = 975.0 × 0.5 = 487.5\nfy = 975.0 × 0.5 = 487.5\ncx = 640.0 × 0.5 = 320.0\ncy = 360.0 × 0.5 = 180.0"]
-    Scaled --> Use["Used by guidance.py\nand visualizer.py"]
-```
+For a frame 640 pixels wide, the ratio is 640 / 1280 = 0.5, so a focal length of 975 becomes 487.5.
 
 Only `cx`, `cy`, `fx`, and `fy` are scaled. Distortion coefficients are not modelled here (would require `cv2.undistort`).
 
@@ -80,18 +74,19 @@ Only `cx`, `cy`, `fx`, and `fy` are scaled. Distortion coefficients are not mode
 
 ## Current Placeholder Values
 
-The values hardcoded in [`intrinsics.py`](../src/assistant/intrinsics.py) are **estimates, not measured values**:
+The `calibration` section of [`configs/main_config.yaml`](../configs/main_config.yaml) contains **estimates, not measured values**:
 
-```python
-self.calibration_width  = 1280
-self.calibration_height = 720
-self.base_fx = 975.0    # placeholder
-self.base_fy = 975.0    # placeholder
-self.base_cx = 640.0    # = width / 2  (assumes centered principal point)
-self.base_cy = 360.0    # = height / 2
+```yaml
+calibration:
+  width: 1280     # image size the values were measured at
+  height: 720
+  fx: 975.0       # estimate
+  fy: 975.0       # estimate
+  cx: 640.0       # image center
+  cy: 360.0
 ```
 
-`fx = fy = 975.0` at 1280×720 corresponds roughly to a ~74° horizontal FOV camera — a reasonable estimate for many webcams, but unlikely to be exact for your specific hardware.
+`fx = fy = 975.0` at 1280×720 corresponds to a horizontal field of view of about 67°. This is close to many webcams, but unlikely to be exact for yours.
 
 **If these values are wrong, all metric distances will be proportionally wrong.** The dynamic scale factor partially compensates when a person is visible, but the compensation is only as accurate as `fy`.
 
@@ -138,21 +133,21 @@ print(f"fx={K[0,0]:.2f}  fy={K[1,1]:.2f}  cx={K[0,2]:.2f}  cy={K[1,2]:.2f}")
 print(f"Reprojection error: {ret:.4f} px")  # < 0.5 px is good
 ```
 
-### 3. Update intrinsics.py
+### 3. Update the settings
 
-Replace the placeholder values in [`src/assistant/intrinsics.py`](../src/assistant/intrinsics.py):
+Copy the results into the `calibration` section of `configs/main_config.yaml`, with the size of the calibration images:
 
-```python
-# Set these to your actual calibration results at your calibration resolution
-self.calibration_width  = 640   # the width you calibrated at
-self.calibration_height = 360
-self.base_fx = 612.4            # from K[0,0]
-self.base_fy = 611.8            # from K[1,1]
-self.base_cx = 318.2            # from K[0,2]
-self.base_cy = 179.5            # from K[1,2]
+```yaml
+calibration:
+  width: 640
+  height: 360
+  fx: 612.4       # K[0,0]
+  fy: 611.8       # K[1,1]
+  cx: 318.2       # K[0,2]
+  cy: 179.5       # K[1,2]
 ```
 
-If you calibrate at the same resolution you process at, `scale = 1.0` and the values are used as-is. If you calibrate at a higher resolution (e.g., 1280×720) and process at a lower one (e.g., 640×360), set `calibration_width/height` to the calibration resolution and `camera.width/height` in the config to the processing resolution — the scaling factor handles the rest.
+The calibration size can differ from the size of the processed frames: the values are converted automatically.
 
 ---
 
@@ -163,15 +158,6 @@ If you calibrate at the same resolution you process at, `scale = 1.0` and the va
 
 ---
 
-## The Video-File Resolution Caveat
+## Video Files
 
-When `camera.source` is a **video file** (a string path), the `camera.width` and `camera.height` settings from the config are **not applied** to the capture:
-
-```python
-# camera.py — settings only applied for live webcam (int source)
-if isinstance(self.source, int):
-    self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, config['width'])
-    self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, config['height'])
-```
-
-The video plays at its native resolution. `CameraIntrinsics` rescales to the size of the frames it actually receives, so no config change is needed.
+`camera.width` and `camera.height` only apply to a webcam. A video file keeps its own size, and `CameraIntrinsics` follows the frames it receives.

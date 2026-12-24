@@ -60,6 +60,6 @@ TensorRT 10 and later removed functions that this program uses.
 
 ## Calibrate your camera
 
-The focal length in `src/assistant/intrinsics.py` is an estimate of 975 pixels for an image 1,280 pixels wide. For your camera, photograph a printed checkerboard from 20 to 30 angles and use OpenCV's `calibrateCamera`. The complete script is in [the calibration notes](https://github.com/Nawfel-9/DepthDrive/blob/main/docs/camera-and-calibration.md).
+The focal length in the `calibration` section of `configs/main_config.yaml` is an estimate of 975 pixels for an image 1,280 pixels wide. For your camera, photograph a printed checkerboard from 20 to 30 angles and use OpenCV's `calibrateCamera`. The complete script is in [the calibration notes](https://github.com/Nawfel-9/DepthDrive/blob/main/docs/camera-and-calibration.md).
 
 This is the simplest way to improve accuracy, because an error of 10% in the focal length is an error of 10% in every distance.

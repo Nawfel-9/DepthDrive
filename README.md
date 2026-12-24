@@ -48,7 +48,7 @@ python -m pytest tests         # needs no camera and no model
 ## Documentation
 
 - **[Project report](https://nawfel-9.github.io/DepthDrive/)**, in English and [French](https://nawfel-9.github.io/DepthDrive/fr/): method, figures, measured results and limits.
-- Developer notes: [architecture](docs/architecture.md), [frame pipeline](docs/frame-pipeline.md), [distance and speed](docs/guidance-algorithm.md), [models](docs/models-and-inference.md), [camera calibration](docs/camera-and-calibration.md).
+- Developer notes: [architecture](docs/architecture.md), [distance and speed](docs/guidance-algorithm.md), [models](docs/models-and-inference.md), [camera calibration](docs/camera-and-calibration.md).
 
 ## Authors
 
